@@ -71,12 +71,25 @@ def test_maturidade(nao, esperado):
     assert r.loc[0, "maturidade"] == esperado
 
 
-def test_maturidade_limite_70_e_40():
-    # Score exatamente 70 tem que ser "Em desenvolvimento" (limite fechado)
+def test_maturidade_score_70_segue_em_desenvolvimento():
+    # Score 70 está abaixo do corte de 80: "Em desenvolvimento"
     nao_30 = C.BLOCOS["Treinar"]["perguntas"] + C.BLOCOS["Avaliar"]["perguntas"]          # perde 18 + 12 = 30
     r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=nao_30)], [loja("1")])
     assert r.loc[0, "score"] == pytest.approx(70)
     assert r.loc[0, "maturidade"] == "Em desenvolvimento"
+
+
+def test_maturidade_limite_80():
+    # Score exatamente 80 é "Em desenvolvimento" (limite fechado); acima disso, "Madura"
+    assert C.MATURIDADE_DESENV_ATE == 80 and C.MATURIDADE_REATIVA_ATE == 40
+    nao_20 = C.BLOCOS["Avaliar"]["perguntas"] + C.BLOCOS["Incentivar"]["perguntas"]       # perde 12 + 8 = 20
+    r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=nao_20)], [loja("1")])
+    assert r.loc[0, "score"] == pytest.approx(80)
+    assert r.loc[0, "maturidade"] == "Em desenvolvimento"
+    nao_18 = C.BLOCOS["Treinar"]["perguntas"]                                              # perde 18
+    r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=nao_18)], [loja("1")])
+    assert r.loc[0, "score"] == pytest.approx(82)
+    assert r.loc[0, "maturidade"] == "Madura"
 
 
 # --------------------------------------------------------------------------- leituras
