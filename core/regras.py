@@ -249,7 +249,8 @@ def chamados_q36(val: pd.DataFrame) -> pd.DataFrame:
     """Um chamado por linha, a partir das colunas da Q36 dos preenchimentos com chamado aberto.
 
     Os dias em aberto vão da data de abertura até a data do preenchimento. Fora do prazo:
-    dias em aberto maiores que o SLA do motivo. Sem prazo definido: motivo sem SLA fixo.
+    dias em aberto maiores que o SLA do motivo mais a espera estimada pela análise (C.DIAS_ESPERA_ANALISE).
+    Sem prazo definido: motivo sem SLA fixo.
     A coerência compara o detalhe de cada chamado com as palavras do motivo dele.
     """
     cols = ["COD_LOJAS", "LOJA", "competencia", "timestamp", "motivo", "chamado", "abertura",
@@ -269,7 +270,7 @@ def chamados_q36(val: pd.DataFrame) -> pd.DataFrame:
             if sla is None or pd.isna(dias):
                 situacao = "Sem prazo definido"
             else:
-                situacao = "Fora do prazo" if dias > sla else "Dentro do prazo"
+                situacao = "Fora do prazo" if dias > sla + C.DIAS_ESPERA_ANALISE else "Dentro do prazo"
             sit_c, cita = coerencia(it["motivo"], it["detalhe"], do_checklist if it["detalhe_unico"] else frozenset())
             linhas.append([r.COD_LOJAS, r.LOJA, r.competencia, r.timestamp, it["motivo"], it["chamado"], abertura,
                            dias, sla, situacao, it["detalhe"], it["detalhe_unico"], sit_c, cita])
