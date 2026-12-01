@@ -112,6 +112,11 @@ STATUS_ATUACAO = ["Em tratativa", "Resolvido"]
 
 # Motivos e prazo de atendimento (dias corridos) da tabela "Ordem de Atendimentos e SLA" do Facilities.
 # None: sem prazo fixo (Reforma e Comunicação visual variam por UF; Outros não tem tabela).
+# Tempo estimado, em dias corridos, entre a abertura do chamado e a análise do analista. A data da análise não existe em
+# nenhum registro; a estimativa vem de referências de mercado (primeira resposta de help desk abaixo de 24 horas) e foi
+# definida pelo Wesley em 01/12/2026. O prazo do SLA só começa a correr depois desses dias.
+DIAS_ESPERA_ANALISE = 2
+
 SLA_FACILITIES = {
     "SERVIÇO DE INFORMÁTICA": 2,
     "INFILTRAÇÃO PAREDES E TETO": 30,
@@ -236,8 +241,9 @@ AJUDA = {
     "escala": "Desde novembro de 2026, Q1 a Q35 são respondidas em 4 níveis: Nunca (0), Às vezes (1/3), "
               "Quase sempre (2/3) e Sempre (o ponto inteiro). Nunca e Às vezes contam como Não. "
               "Nos meses anteriores, Sim vale como Sempre e Não como Nunca.",
-    "sla": "Prazo de atendimento da tabela de SLA do Facilities, contado em dias corridos da abertura do chamado "
-           "até a data do preenchimento do checklist. Reforma, Comunicação visual e Outros não têm prazo fixo.",
+    "sla": "Prazo de atendimento da tabela de SLA do Facilities, em dias corridos. Como a data da análise do analista "
+           "não é registrada, o prazo começa a contar 2 dias depois da abertura do chamado (estimativa) e vai até a "
+           "data do preenchimento do checklist. Reforma, Comunicação visual e Outros não têm prazo fixo.",
     "cobertura": "Lojas que preencheram no mês dividido pela carteira do mês. "
                  "Lojas com supervisão especial ficam fora da conta.",
     "cobertura_ajustada": "Cobertura corrigida pelo tamanho da carteira (K = 3): carteiras pequenas são puxadas "
