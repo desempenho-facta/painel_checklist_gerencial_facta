@@ -79,5 +79,5 @@ def cor(v):
 mat_txt = mat.map(lambda v: "sem dado" if pd.isna(v) else ui.num(v, 1))
 st.dataframe(mat_txt.style.apply(lambda _: mat.map(cor), axis=None), use_container_width=True,
              height=min(38 * (len(mat) + 1), 720), column_config={"_index": st.column_config.TextColumn("Loja", width=300)})
-st.caption("Verde: madura (acima de 70). Âmbar: em desenvolvimento. Vermelho: reativa (até 40). "
+st.caption("Verde: madura (acima de 80). Âmbar: em desenvolvimento. Vermelho: reativa (até 40). "
            "\"sem dado\": a loja não preencheu naquele mês.")
