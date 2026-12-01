@@ -149,7 +149,7 @@ TAMBEM NADA TUDO COMO SENDO TENDO TINHA TEMOS TERA
 # ---------------------------------------------------------------------------
 LIMIAR_BLOCO = 0.6                 # bloco "bom" a partir de 60%
 MATURIDADE_REATIVA_ATE = 40        # score <= 40
-MATURIDADE_DESENV_ATE = 70         # 40 < score <= 70; acima disso, Madura
+MATURIDADE_DESENV_ATE = 80         # 40 < score <= 80; acima disso, Madura (era 70 até 01/12/2026)
 MESES_LOJA_NOVA = 3                # loja nova: cadastrada há menos de 3 meses
 K_COBERTURA = 3                    # força do ajuste da cobertura para carteiras pequenas
 
@@ -215,8 +215,8 @@ COR_CINZA = "#7A7A7A"
 # Explicações das nomenclaturas (aparecem ao passar o cursor)
 # ---------------------------------------------------------------------------
 DEFINICAO_MATURIDADE = {
-    "Madura": "Score acima de 70 pontos.",
-    "Em desenvolvimento": "Score acima de 40 e até 70 pontos.",
+    "Madura": "Score acima de 80 pontos.",
+    "Em desenvolvimento": "Score acima de 40 e até 80 pontos.",
     "Reativa": "Score até 40 pontos.",
 }
 
@@ -224,7 +224,7 @@ AJUDA = {
     "score": "Pontuação de 0 a 100. Cada pergunta vale o peso do bloco dividido pelo número de perguntas dele; "
              "Sempre (ou Sim) soma o ponto inteiro, Quase sempre 2/3, Às vezes 1/3 e Nunca (ou Não) nada. "
              "Avaliar 12, Treinar 18, Domínio de Método 22, Incentivar 8, Verificar 12, Acompanhar 13, Operação 15.",
-    "maturidade": "Reativa: score até 40. Em desenvolvimento: acima de 40 até 70. Madura: acima de 70.",
+    "maturidade": "Reativa: score até 40. Em desenvolvimento: acima de 40 até 80. Madura: acima de 80.",
     "ciclo": "Ciclo fechado: Treinar, Verificar e Acompanhar com 60% ou mais. "
              "Esforço sem acompanhamento: treina, mas não verifica nem acompanha. "
              "Exige sem preparar: verifica ou acompanha sem treinar. Ciclo frágil: os três abaixo de 60%.",
