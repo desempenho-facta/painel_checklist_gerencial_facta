@@ -416,3 +416,19 @@ def test_demandas_sem_chamado():
     assert list(dsc["motivo"]) == ["MANUTENÇÃO MÓVEIS E UTENSÍLIOS", "SERVIÇOS ELÉTRICOS", ""]
     assert list(dsc["coerencia"]) == [C.COERENTE, C.COERENTE, ""]
     assert R.chamados_q36(val)["chamado"].tolist() == ["9"]
+
+
+def test_sla_conta_depois_da_espera_pela_analise():
+    """Hidráulica tem SLA de 10 dias; com 2 dias de espera pela análise, 12 dias ainda estão no prazo e 13 estão fora."""
+    base = {"REGIONAL": "R", "COORDENADOR": "C", "LOJA": "1 - LOJA A - RS", "SUPERVISOR": "PAULA LIMA", "COD_LOJAS": "1"}
+
+    def situacao(abertura):
+        linha = {**base, "timestamp": "2026-11-20 10:00:00", **{q: "Sim" for q in C.PERGUNTAS},
+                 C.COL_Q36_MOTIVOS: "MANUTENÇÃO HIDRÁULICA", C.COL_Q36_CHAMADOS: "1001",
+                 C.COL_Q36_ABERTURA: abertura, C.COL_Q36_OBS: "TESTE"}
+        val = R.validos(R.preparar_respostas(pd.DataFrame([linha])))
+        return R.chamados_q36(val).loc[0, "situacao_sla"]
+
+    assert C.DIAS_ESPERA_ANALISE == 2
+    assert situacao("2026-11-08") == "Dentro do prazo"  # 12 dias
+    assert situacao("2026-11-07") == "Fora do prazo"    # 13 dias
