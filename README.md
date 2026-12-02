@@ -45,6 +45,11 @@ Principais pontos:
 6. Roteiro de visitas (core/roteiro.py, aba Roteiro): vale a versão mais recente de cada semana. Meta de 2 dias
    na loja por mês nas lojas de fácil acesso e 1 nas distantes (mais de 200 km em linha reta da base do
    coordenador). Dia de BASE na loja conta como presença. O roteiro é indicado, não obrigatório.
+7. Maturidade pelo score: Reativa até 40, Em desenvolvimento acima de 40 até 80 e Madura acima de 80 (era acima de 70 até 01/12/2026).
+   Os cortes são MATURIDADE_REATIVA_ATE e MATURIDADE_DESENV_ATE em `core/config.py` e valem para todos os meses.
+8. SLA dos chamados da Q36: os prazos da tabela SLA_FACILITIES seguem o PDF "Ordem de Atendimentos e SLA" do Facilities.
+   Como a data da análise não existe em nenhum registro, o prazo conta 2 dias depois da abertura (DIAS_ESPERA_ANALISE): o chamado
+   fica fora do prazo quando os dias em aberto passam do prazo da tabela mais 2.
 
 ## Rodar no computador
 
@@ -75,7 +80,7 @@ streamlit run app_monitoria.py
 pytest
 ```
 
-São 51 testes cobrindo pesos, score, maturidade, risco, estrutura, último preenchimento, supervisão especial
+São 57 testes cobrindo pesos, score, maturidade (cortes 40 e 80), SLA dos chamados, risco, estrutura, último preenchimento, supervisão especial
 (inclusive coordenador como supervisor), coordenador e regional do mês, ranking, casos graves, ausências e as regras do roteiro de visitas.
 
 ## Publicar
@@ -102,5 +107,4 @@ Nunca subir o `secrets.toml` nem os CSVs de teste (o `.gitignore` já bloqueia).
 ## Pendências
 
 1. Login com conta Microsoft (Entra ID) aplicando a regra da Carteira, depois da migração.
-2. Arquivo individual por loja com histórico e pontos de melhoria.
-3. Foto mensal da hierarquia (coordenador e regional de cada loja no mês).
+2. Foto mensal da hierarquia (coordenador e regional de cada loja no mês).
