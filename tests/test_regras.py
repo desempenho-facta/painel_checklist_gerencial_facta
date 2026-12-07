@@ -141,20 +141,48 @@ def test_supervisao_especial_reconhecida(sup):
     assert bool(r.loc[0, "supervisao_especial"])
 
 
-def test_supervisao_especial_sai_do_score_e_da_cobertura():
+def test_loja_sem_supervisor_entra_no_score_e_na_cobertura():
     _, v, l = preparar([
-        resposta("2026-08-05 10:00:00", "1"),                                   # 100
-        resposta("2026-08-05 10:00:00", "2", sim=[], sup="SUPERVISOR DE FÉRIAS"),   # 0, não conta
+        resposta("2026-08-05 10:00:00", "1"),                                       # 100
+        resposta("2026-08-05 10:00:00", "2", sim=[], sup="SUPERVISOR DE FÉRIAS"),   # 0, agora conta
     ], [loja("1"), loja("2"), loja("3")])
     h = R.hierarquia_do_mes(v, l, pd.Timestamp("2026-08-01"))
     i = R.indicadores(h)
-    assert i["carteira"] == 3 and i["carteira_calculo"] == 2
-    assert i["preenchidas"] == 2 and i["preenchidas_calculo"] == 1
-    assert i["cobertura"] == pytest.approx(0.5)
-    assert i["score"] == pytest.approx(100)
+    assert i["carteira"] == 3 and i["carteira_calculo"] == 3
+    assert i["preenchidas"] == 2 and i["preenchidas_calculo"] == 2
+    assert i["cobertura"] == pytest.approx(2 / 3)
+    assert i["score"] == pytest.approx(50)
     assert i["supervisao_especial"] == 1
-    # As respostas da loja continuam como gravadas
-    assert h.set_index("COD_LOJAS").loc["2", "score"] == pytest.approx(0)
+    rk = R.ranking(h, "coordenador", l).set_index("nome")
+    assert rk.loc["COORD A", "carteira"] == 3 and rk.loc["COORD A", "preenchidas"] == 2
+
+
+def test_loja_sem_supervisor_anula_as_perguntas_do_supervisor():
+    sup = C.PERGUNTAS_DO_SUPERVISOR
+    # Tudo Sempre nas perguntas que valem e Não nas do supervisor: não perde ponto por elas
+    r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=sup, sup="LOJA SEM SUPERVISOR"),
+                        resposta("2026-08-05 10:00:00", "2", nao_em=sup)], [loja("1"), loja("2")])
+    assert r.loc[0, "score"] == pytest.approx(100)
+    assert r.loc[0, "perguntas_anuladas"] == len(sup)
+    assert r.loc[0, "teto_pontos"] == pytest.approx(100 - sum(C.PONTO_POR_SIM[q] for q in sup))
+    assert r.loc[0, "risco"] == C.RISCO_NAO_AVALIADO and r.loc[0, "falhas_criticas"] == 0
+    # A mesma resposta numa loja com supervisor perde os pontos e tem risco crítico
+    assert r.loc[1, "score"] == pytest.approx(100 - sum(C.PONTO_POR_SIM[q] for q in sup))
+    assert r.loc[1, "risco"] == "Risco crítico"
+
+
+def test_loja_sem_supervisor_nao_ganha_ponto_de_graca():
+    sup = set(C.PERGUNTAS_DO_SUPERVISOR)
+    # Tudo Sim nas do supervisor e Não nas demais: o score é zero, as anuladas não somam nada
+    demais = [q for q in C.PERGUNTAS if q not in sup]
+    r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=demais, sup="LOJA SEM SUPERVISOR")], [loja("1")])
+    assert r.loc[0, "score"] == pytest.approx(0)
+    # Metade das perguntas que valem em cada bloco com Sim dá a mesma proporção de pontos do bloco
+    r, _, _ = preparar([resposta("2026-08-05 10:00:00", "1", nao_em=["Q4", "Q5"], sup="LOJA SEM SUPERVISOR")], [loja("1")])
+    assert r.loc[0, "pct_Treinar"] == pytest.approx(2 / 4)          # Q8 anulada: Q4 a Q7 valem
+    assert r.loc[0, "score"] == pytest.approx(100 - 18 / 2)
+    p = r.loc[0]
+    assert R.ponto_da_pergunta(p, "Q8") == 0 and R.ponto_da_pergunta(p, "Q4") == pytest.approx(18 / 4)
 
 
 def test_caso_manual_de_supervisao_especial(monkeypatch):
@@ -284,18 +312,20 @@ def test_casos_graves_conta_preenchimentos_seguidos():
 def test_reativa_e_sinal_grave():
     _, v, _ = preparar([resposta("2026-09-05 10:00:00", "1", sim=[])], [loja("1")])
     g = R.casos_graves(v, pd.Timestamp("2026-09-01"))
-    assert {"Reativa", "Risco crítico", "Quadrante crítico", "Ciclo frágil"} <= set(g.loc[0, "sinais"])
+    assert {"Reativa", "Risco crítico", "Sem treino e sem domínio", "Ciclo frágil"} <= set(g.loc[0, "sinais"])
 
 
 # --------------------------------------------------------------------------- % Não
-def test_percentual_nao_so_q1_a_q36_e_sem_especial():
+def test_percentual_nao_so_q1_a_q36_e_sem_perguntas_anuladas():
     linha = resposta("2026-08-05 10:00:00", "1", nao_em=["Q1"])
     linha.update({"Q37": "Não"})
     _, v, l = preparar([linha, resposta("2026-08-05 10:00:00", "2", sim=[], sup="LOJA SEM SUPERVISOR")], [loja("1"), loja("2")])
     blocos, perguntas = R.percentual_nao(v, pd.Series(["1", "2"]))
+    pp = perguntas.set_index("pergunta")
     assert set(perguntas["pergunta"]) == set(C.PERGUNTAS)
-    assert perguntas.set_index("pergunta").loc["Q1", "pct_nao"] == pytest.approx(1.0)
-    assert blocos.set_index("bloco").loc["Avaliar", "pct_nao"] == pytest.approx(1 / 3)
+    assert pp.loc["Q1", "pct_nao"] == pytest.approx(1.0) and pp.loc["Q1", "respondidas"] == 2
+    assert pp.loc["Q8", "respondidas"] == 1 and pp.loc["Q8", "pct_nao"] == pytest.approx(0.0)   # anulada na loja 2
+    assert blocos.set_index("bloco").loc["Avaliar", "pct_nao"] == pytest.approx(4 / 6)
 
 
 # --------------------------------------------------------------------------- ausências

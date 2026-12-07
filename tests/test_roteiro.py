@@ -50,6 +50,38 @@ def test_semanas_do_mes_e_adesao():
     assert ad.loc["BRUNO", "semanas_com_roteiro"] == 0 and pd.isna(ad.loc["BRUNO", "ultimo_envio"])
 
 
+def _lojas_com_ausencia(coord, tipo, ini, ret):
+    base = {"REGIONAL": "REG A", "COORDENADOR": coord, "LOJA": "1 - LOJA 1", "COD_LOJAS": "1", "EMAIL_REGIONAL": "",
+            "EMAIL_COORDENADOR": "", "DATA_CADASTRO_LOJA": "01/01/2025"}
+    for n in ("COORD", "REG"):
+        for t in ("FERIAS", "AFAST", "MATERN"):
+            base[f"{t}_INI_{n}"] = ""
+            base[f"{t}_RET_{n}"] = ""
+    base[f"{tipo}_INI_COORD"], base[f"{tipo}_RET_COORD"] = ini, ret
+    return R.preparar_lojas(pd.DataFrame([base]))
+
+
+def test_licenca_maternidade_tira_as_semanas_da_cobranca():
+    aus = RT.periodos_ausencia(_lojas_com_ausencia("BRUNO", "MATERN", "07/10/2026", "15/02/2027"))
+    # Outubro: semana de 05/10 tem 3 dias de licença (qua a sex) e já sai; as outras três também
+    ad = RT.adesao(_rot(), ["ANA", "BRUNO"], pd.Timestamp("2026-10-01"), pd.Timestamp("2026-11-05"), aus).set_index("COORDENADOR")
+    assert ad.loc["BRUNO", "semanas_mes"] == 0 and ad.loc["BRUNO", "semanas_ausente"] == 4
+    assert pd.isna(ad.loc["BRUNO", "adesao"])
+    assert ad.loc["BRUNO", "situacao"] == "Licença maternidade até 15/02/2027"
+    assert ad.loc["ANA", "semanas_mes"] == 4 and ad.loc["ANA", "situacao"] == "Ativo"
+
+
+def test_ausencia_curta_nao_tira_a_semana():
+    aus = RT.periodos_ausencia(_lojas_com_ausencia("ANA", "FERIAS", "15/10/2026", "19/10/2026"))
+    # Férias de qui e sex (2 dias úteis) na semana de 12/10: a semana continua cobrada
+    assert RT.ausente_na_semana(aus["ANA"], pd.Timestamp("2026-10-12")) is None
+    aus = RT.periodos_ausencia(_lojas_com_ausencia("ANA", "AFAST", "14/10/2026", ""))
+    # Afastamento sem retorno: fica em aberto
+    assert RT.ausente_na_semana(aus["ANA"], pd.Timestamp("2026-10-12"))[0] == "Afastamento"
+    assert RT.ausente_na_semana(aus["ANA"], pd.Timestamp("2027-03-01"))[0] == "Afastamento"
+    assert RT.situacao_coordenador(aus["ANA"], pd.Timestamp("2026-11-05")) == "Afastamento (sem data de retorno)"
+
+
 def test_distancia_e_meta():
     # Base na loja 9 (Porto Alegre). Loja 1 a ~20 km, loja 3 a ~ 380 km (Florianópolis-ish), loja 2 sem ponto
     resp = pd.DataFrame({"COD_LOJAS": ["9", "9", "1", "1", "3", "3", "4"],
