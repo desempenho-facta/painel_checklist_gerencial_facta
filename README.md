@@ -29,22 +29,28 @@ Também dá para abrir direto por link: `?visao=coordenador&nome=NOME%20DO%20COO
 
 Todas as regras de negócio estão em `core/regras.py` e os parâmetros (pesos, limiares, K do ranking,
 textos de ajuda) em `core/config.py`. O que tem nome real (apelidos de coordenador e casos antigos de
-supervisão especial) fica nos secrets, porque o repositório é público.
+loja sem supervisor) fica nos secrets, porque o repositório é público.
 A documentação completa das regras está no arquivo BASE_REGRAS_PAINEL_CHECKLIST.md.
 
 Principais pontos:
 1. Vale o último preenchimento de cada loja no mês.
-2. Supervisão especial (fora do score e da cobertura do coordenador naquele mês, em destaque): LOJA SEM SUPERVISOR,
-   SUPERVISOR EM LICENÇA, SUPERVISOR DE FÉRIAS, ou o próprio coordenador como supervisor (primeiro nome e pelo
-   menos um sobrenome iguais; só o primeiro nome não basta).
+2. Loja sem supervisor (no código, supervisao_especial): LOJA SEM SUPERVISOR, SUPERVISOR EM LICENÇA,
+   SUPERVISOR DE FÉRIAS, ou o próprio coordenador como supervisor (primeiro nome e pelo menos um sobrenome
+   iguais; só o primeiro nome não basta). Desde 07/12/2026 a loja segue no score, na cobertura e no ranking,
+   mas as 10 perguntas do supervisor (PERGUNTAS_DO_SUPERVISOR: Q8, Q18, Q24, Q26, Q29 a Q34) não valem. Cada
+   bloco é calculado só com as perguntas que valem, com o mesmo peso, então o score continua de 0 a 100 e a
+   loja não ganha ponto pelas anuladas. O risco fica "Não avaliado" (as três perguntas de risco são do supervisor).
 3. Coordenador e regional do mês: o do preenchimento do mês. Sem preenchimento, o do preenchimento anterior,
    desde que essa pessoa tenha preenchido alguma loja naquele mês. Senão, o atual do cadastro.
 4. Ranking por cobertura ajustada: (preenchidas + 3 x média da rede) / (carteira + 3).
-5. Caso grave: preenchimento com Risco crítico, Reativa, Quadrante crítico, Treino ineficaz ou Ciclo frágil.
+5. Caso grave: preenchimento com Risco crítico, Reativa, Sem treino e sem domínio (antes Quadrante crítico),
+   Treino ineficaz ou Ciclo frágil. A explicação de cada sinal fica em EXPLICA_SINAIS.
    O tempo conta os preenchimentos seguidos com sinal; mês sem preenchimento não zera.
 6. Roteiro de visitas (core/roteiro.py, aba Roteiro): vale a versão mais recente de cada semana. Meta de 2 dias
    na loja por mês nas lojas de fácil acesso e 1 nas distantes (mais de 200 km em linha reta da base do
    coordenador). Dia de BASE na loja conta como presença. O roteiro é indicado, não obrigatório.
+   Semana em que o coordenador fica 3 dias úteis ou mais de licença maternidade, afastado ou de férias
+   (datas da aba de lojas, que vêm do banco pela Hierarquia diária) não é cobrada na adesão.
 7. Maturidade pelo score: Reativa até 40, Em desenvolvimento acima de 40 até 80 e Madura acima de 80 (era acima de 70 até 01/12/2026).
    Os cortes são MATURIDADE_REATIVA_ATE e MATURIDADE_DESENV_ATE em `core/config.py` e valem para todos os meses.
 8. SLA dos chamados da Q36: os prazos da tabela SLA_FACILITIES seguem o PDF "Ordem de Atendimentos e SLA" do Facilities.
@@ -80,8 +86,8 @@ streamlit run app_monitoria.py
 pytest
 ```
 
-São 57 testes cobrindo pesos, score, maturidade (cortes 40 e 80), SLA dos chamados, risco, estrutura, último preenchimento, supervisão especial
-(inclusive coordenador como supervisor), coordenador e regional do mês, ranking, casos graves, ausências e as regras do roteiro de visitas.
+São 61 testes cobrindo pesos, score, maturidade (cortes 40 e 80), SLA dos chamados, risco, estrutura, último preenchimento, loja sem supervisor
+(inclusive coordenador como supervisor e as perguntas anuladas), coordenador e regional do mês, ranking, casos graves, ausências e as regras do roteiro de visitas (inclusive licenças e afastamentos).
 
 ## Publicar
 
