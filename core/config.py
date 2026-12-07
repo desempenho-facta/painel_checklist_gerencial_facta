@@ -156,8 +156,17 @@ K_COBERTURA = 3                    # força do ajuste da cobertura para carteira
 NIVEIS_RISCO = {0: "Sem risco", 1: "Atenção", 2: "Risco alto", 3: "Risco crítico"}
 
 # ---------------------------------------------------------------------------
-# Supervisão especial: a loja sai do score e da cobertura naquele mês
+# Loja sem supervisor (no código, "supervisao_especial"): desde 07/12/2026 a loja
+# continua no score, na cobertura e no ranking, mas as perguntas que dependem do
+# supervisor não valem. O score usa o aproveitamento de cada bloco só nas perguntas
+# que valem, com o mesmo peso do bloco: continua de 0 a 100 e a loja não ganha ponto
+# pelas perguntas anuladas. As três perguntas de risco (Q24, Q31, Q32) estão entre as
+# anuladas, então o risco dessas lojas fica "Não avaliado".
 # ---------------------------------------------------------------------------
+ROTULO_SEM_SUPERVISOR = "Loja sem supervisor"
+PERGUNTAS_DO_SUPERVISOR = ["Q8", "Q18", "Q24", "Q26", "Q29", "Q30", "Q31", "Q32", "Q33", "Q34"]
+RISCO_NAO_AVALIADO = "Não avaliado"
+
 # Comparação feita sem acento, em maiúsculas e com espaços normalizados.
 SUPERVISAO_ESPECIAL = {
     "LOJA SEM SUPERVISOR",
@@ -183,9 +192,21 @@ SUPERVISAO_ESPECIAL_CASOS: set[tuple[str, str]] = set()
 SINAIS_GRAVES = {
     "Risco crítico": ("risco", "Risco crítico"),
     "Reativa": ("maturidade", "Reativa"),
-    "Quadrante crítico": ("quadrante", "Crítico"),
+    "Sem treino e sem domínio": ("quadrante", "Sem treino e sem domínio"),
     "Treino ineficaz": ("quadrante", "Treino ineficaz"),
     "Ciclo frágil": ("ciclo", "Ciclo frágil"),
+}
+
+# O que cada sinal grave quer dizer, em linguagem simples (tela Casos graves e alerta semanal)
+EXPLICA_SINAIS = {
+    "Risco crítico": "Falhou nas três perguntas de risco: inadimplência da 1ª parcela (Q31), pendências de contrato "
+                     "(Q24) e saldos de portabilidade (Q32). É dinheiro escapando.",
+    "Reativa": "Score até 40 pontos: a loja quase não aplica a rotina de gestão.",
+    "Sem treino e sem domínio": "Treina pouco (bloco Treinar abaixo de 60%) e a equipe não domina o método de venda "
+                                "(bloco Domínio de Método abaixo de 60%). Antes se chamava Quadrante crítico.",
+    "Treino ineficaz": "A loja treina, mas a equipe ainda não domina o método: o treino não está dando resultado.",
+    "Ciclo frágil": "Treinar, Verificar e Acompanhar abaixo de 60%: a gestão não fecha o ciclo de ensinar, conferir e "
+                    "acompanhar.",
 }
 
 # ---------------------------------------------------------------------------
@@ -228,10 +249,13 @@ AJUDA = {
     "ciclo": "Ciclo fechado: Treinar, Verificar e Acompanhar com 60% ou mais. "
              "Esforço sem acompanhamento: treina, mas não verifica nem acompanha. "
              "Exige sem preparar: verifica ou acompanha sem treinar. Ciclo frágil: os três abaixo de 60%.",
-    "quadrante": "Cruza Treinar com Domínio de Método (60% ou mais = bom). "
-                 "Treina e domina, Treino ineficaz, Talento natural ou Crítico.",
+    "quadrante": "Cruza o bloco Treinar com o bloco Domínio de Método (60% ou mais = bom). "
+                 "Treina e domina: treina e a equipe domina. Treino ineficaz: treina, mas a equipe ainda não domina. "
+                 "Talento natural: a equipe domina, mas a loja treina pouco. Sem treino e sem domínio: os dois abaixo "
+                 "de 60%, a situação mais fraca.",
     "risco": "Conta quantas falhas (Não, Nunca ou Às vezes) a loja teve em Q31 (inadimplência), Q24 (pendências) e Q32 (portabilidade). "
-             "0 Sem risco, 1 Atenção, 2 Risco alto, 3 Risco crítico.",
+             "0 Sem risco, 1 Atenção, 2 Risco alto, 3 Risco crítico. Loja sem supervisor: Não avaliado, "
+             "porque as três perguntas são do supervisor.",
     "estrutura": "Q36. Sem pendências: loja regular. Com chamado aberto: há reparo e o chamado foi registrado. "
                  "Demanda sem chamado: há problema estrutural sem chamado aberto (não conformidade). "
                  "Nos meses antigos, Sim conta como com chamado e Não como sem chamado.",
@@ -244,13 +268,15 @@ AJUDA = {
     "sla": "Prazo de atendimento da tabela de SLA do Facilities, em dias corridos. Como a data da análise do analista "
            "não é registrada, o prazo começa a contar 2 dias depois da abertura do chamado (estimativa) e vai até a "
            "data do preenchimento do checklist. Reforma, Comunicação visual e Outros não têm prazo fixo.",
-    "cobertura": "Lojas que preencheram no mês dividido pela carteira do mês. "
-                 "Lojas com supervisão especial ficam fora da conta.",
+    "cobertura": "Lojas que preencheram no mês dividido pela carteira do mês.",
     "cobertura_ajustada": "Cobertura corrigida pelo tamanho da carteira (K = 3): carteiras pequenas são puxadas "
                           "para a média da rede, para 2 de 2 não valer mais que 25 de 27. Usada para ordenar o ranking.",
     "status": "Preencheu: tem preenchimento no mês. Não preencheu: já preencheu antes, mas não neste mês. "
               "Loja nova: cadastrada há menos de 3 meses e nunca preencheu. Nunca preencheu: as demais.",
-    "supervisao_especial": "Preenchimento feito com Loja sem supervisor, Supervisor em licença ou Supervisor de férias. "
-                           "As respostas ficam como foram gravadas, mas a loja sai do score e da cobertura no mês.",
+    "supervisao_especial": "Loja sem supervisor no mês: sem supervisor, supervisor em licença ou de férias, ou o "
+                           "próprio coordenador no papel de supervisor. As 10 perguntas que dependem do supervisor "
+                           "(Q8, Q18, Q24, Q26, Q29 a Q34) não valem. O score usa só as demais, com o mesmo peso de "
+                           "cada bloco, e continua de 0 a 100: a loja não ganha ponto pelas perguntas anuladas. "
+                           "A loja segue no score, na cobertura e no ranking.",
     "carteira": "Lojas cadastradas até o último dia do mês selecionado.",
 }

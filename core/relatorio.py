@@ -113,8 +113,9 @@ def gerar_pdf(loja: str, p: pd.Series, historico: pd.DataFrame, grave: pd.Series
 
     avisos = []
     if p["supervisao_especial"]:
-        avisos.append(f"<b>Supervisão especial ({esc(p['tipo_especial'])}).</b> As respostas estão como foram gravadas, "
-                      "mas a loja não entra no score nem na cobertura do coordenador neste mês.")
+        avisos.append(f"<b>{C.ROTULO_SEM_SUPERVISOR}{'' if p['tipo_especial'].upper() == 'LOJA SEM SUPERVISOR' else ' (' + esc(p['tipo_especial']) + ')'}.</b> As {p['perguntas_anuladas']} perguntas "
+                      "que dependem do supervisor não valem neste mês. O score é o aproveitamento nas perguntas que "
+                      "valem, na escala de 0 a 100, e o risco fica Não avaliado.")
     if grave is not None:
         partes = ", ".join(f"{s} há {n} {'preenchimento' if n == 1 else 'preenchimentos seguidos'}"
                            for s, n in grave["por_sinal"].items())
@@ -131,7 +132,7 @@ def gerar_pdf(loja: str, p: pd.Series, historico: pd.DataFrame, grave: pd.Series
     h.append(Paragraph("Pontos de melhoria", SECAO))
     linhas = []
     for bloco, b in C.BLOCOS.items():
-        naos = [q for q in b["perguntas"] if R.e_nao(p[q])]
+        naos = [q for q in b["perguntas"] if R.e_nao(p[q]) and not R.anulada(p, q)]
         if naos:
             perdeu = b["peso"] * (1 - p[f"pct_{bloco}"])
             perdeu_txt = f"{perdeu:.1f}".replace(".", ",")
@@ -184,7 +185,7 @@ def gerar_pdf(loja: str, p: pd.Series, historico: pd.DataFrame, grave: pd.Series
             h.append(Paragraph("A loja respondeu que há demanda de estrutura sem chamado aberto.", TEXTO))
 
     h.append(Paragraph("Histórico da loja", SECAO))
-    cab_h = ["Mês", "Data", "Score", "Maturidade", "Risco", "Ciclo", "Estrutura", "Sup. esp."]
+    cab_h = ["Mês", "Data", "Score", "Maturidade", "Risco", "Ciclo", "Estrutura", "Sem sup."]
     dados_h = [cab_h] + [[R.rotulo_mes(r["competencia"]), f"{r['timestamp']:%d/%m/%y}",
                           f"{r['score']:.2f}".replace(".", ","), r["maturidade"], r["risco"], r["ciclo"],
                           r["estrutura"],

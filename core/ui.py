@@ -164,7 +164,8 @@ def cor_score(x) -> str:
 
 
 CORES_STATUS = {"Preencheu": C.COR_VERDE, "Não preencheu": C.COR_VERMELHO, "Loja nova": C.COR_AZUL, "Nunca preencheu": "#666"}
-CORES_RISCO = {"Sem risco": C.COR_VERDE, "Atenção": C.COR_AMBAR, "Risco alto": "#E07020", "Risco crítico": C.COR_VERMELHO}
+CORES_RISCO = {"Sem risco": C.COR_VERDE, "Atenção": C.COR_AMBAR, "Risco alto": "#E07020", "Risco crítico": C.COR_VERMELHO,
+               C.RISCO_NAO_AVALIADO: C.COR_CINZA}
 CORES_MATURIDADE = {"Madura": C.COR_VERDE, "Em desenvolvimento": C.COR_AMBAR, "Reativa": C.COR_VERMELHO}
 
 

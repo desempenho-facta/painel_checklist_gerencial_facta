@@ -104,14 +104,35 @@ def preparar_respostas(respostas: pd.DataFrame) -> pd.DataFrame:
             df[col] = ""
         df[col] = df[col].fillna("").astype(str).str.strip()
 
+    chave_sup = df["SUPERVISOR"].map(sem_acento)
+    padrao = chave_sup.isin(C.SUPERVISAO_ESPECIAL)
+    coord_sup = pd.Series([supervisor_e_coordenador(s, c) for s, c in zip(df["SUPERVISOR"], df["COORDENADOR"])],
+                          index=df.index, dtype=bool)
+    casos = df.apply(lambda r: (r["COD_LOJAS"], r["data"]) in C.SUPERVISAO_ESPECIAL_CASOS, axis=1) \
+        if C.SUPERVISAO_ESPECIAL_CASOS else pd.Series(False, index=df.index)
+    df["supervisao_especial"] = padrao | coord_sup | casos
+    df["tipo_especial"] = np.select(
+        [padrao, coord_sup, casos], [df["SUPERVISOR"].str.title(), "Coordenador como supervisor", "Caso validado"],
+        default="")
+
+    # Loja sem supervisor: as perguntas do supervisor não valem (ficam como foram gravadas, mas fora das contas)
+    anulada = pd.DataFrame(False, index=df.index, columns=C.PERGUNTAS)
+    for q in C.PERGUNTAS_DO_SUPERVISOR:
+        anulada[q] = df["supervisao_especial"]
+    df["teto_pontos"] = 100 - anulada.mul(pd.Series(C.PONTO_POR_SIM)).sum(axis=1)
+    df["perguntas_anuladas"] = anulada.sum(axis=1).astype(int)
+
     # Crédito de cada resposta (0 a 1): Sim/Não dos meses antigos e os 4 níveis da escala nova
     sim = df[C.PERGUNTAS].apply(lambda col: col.map(C.VALOR_RESPOSTA)).fillna(0.0)
-    nao = df[C.PERGUNTAS].isin(C.RESPOSTAS_NAO)
+    nao = df[C.PERGUNTAS].isin(C.RESPOSTAS_NAO) & ~anulada
+    vale = ~anulada
 
-    # Score: soma por bloco de peso x (Sim no bloco / perguntas do bloco)
+    # Score: soma por bloco de peso x (crédito no bloco / perguntas que valem no bloco).
+    # Todo bloco tem perguntas que não são do supervisor, então nenhum bloco fica sem base.
     score = pd.Series(0.0, index=df.index)
     for nome, b in C.BLOCOS.items():
-        pct = sim[b["perguntas"]].sum(axis=1) / len(b["perguntas"])
+        qs = b["perguntas"]
+        pct = sim[qs].where(vale[qs], 0.0).sum(axis=1) / vale[qs].sum(axis=1)
         df[f"pct_{nome}"] = pct
         score = score + b["peso"] * pct
     df["score"] = score.round(9)
@@ -130,27 +151,16 @@ def preparar_respostas(respostas: pd.DataFrame) -> pd.DataFrame:
 
     d = df["pct_Domínio de Método"] >= C.LIMIAR_BLOCO
     df["quadrante"] = np.select(
-        [t & d, t & ~d, ~t & d], ["Treina e domina", "Treino ineficaz", "Talento natural"], default="Crítico")
+        [t & d, t & ~d, ~t & d], ["Treina e domina", "Treino ineficaz", "Talento natural"], default="Sem treino e sem domínio")
 
     df["falhas_criticas"] = nao[list(C.PERGUNTAS_RISCO)].sum(axis=1).astype(int)
-    df["risco"] = df["falhas_criticas"].map(C.NIVEIS_RISCO)
+    df["risco"] = df["falhas_criticas"].map(C.NIVEIS_RISCO).where(~df["supervisao_especial"], C.RISCO_NAO_AVALIADO)
 
     df["estrutura"] = df[C.PERGUNTA_ESTRUTURA].map(C.ESTRUTURA_DA_RESPOSTA).fillna("")
     df["avaliar_forca"] = np.where(df["pct_Avaliar"] >= C.LIMIAR_BLOCO, "Avalia bem", "Avalia pouco")
     df["incentivar_forca"] = np.where(df["pct_Incentivar"] >= C.LIMIAR_BLOCO, "Incentiva bem", "Incentiva pouco")
     df["equipe_assidua"] = np.where(df[C.PERGUNTA_ASSIDUIDADE].isin(C.RESPOSTAS_NAO), "Equipe não assídua",
                                     "Equipe assídua")
-
-    chave_sup = df["SUPERVISOR"].map(sem_acento)
-    padrao = chave_sup.isin(C.SUPERVISAO_ESPECIAL)
-    coord_sup = pd.Series([supervisor_e_coordenador(s, c) for s, c in zip(df["SUPERVISOR"], df["COORDENADOR"])],
-                          index=df.index, dtype=bool)
-    casos = df.apply(lambda r: (r["COD_LOJAS"], r["data"]) in C.SUPERVISAO_ESPECIAL_CASOS, axis=1) \
-        if C.SUPERVISAO_ESPECIAL_CASOS else pd.Series(False, index=df.index)
-    df["supervisao_especial"] = padrao | coord_sup | casos
-    df["tipo_especial"] = np.select(
-        [padrao, coord_sup, casos], [df["SUPERVISOR"].str.title(), "Coordenador como supervisor", "Caso validado"],
-        default="")
 
     # Preenchimento válido: o último da loja no mês (maior timestamp; empate, o gravado por último)
     df = df.sort_values(["COD_LOJAS", "competencia", "timestamp", "_ordem"])
@@ -165,6 +175,19 @@ def e_nao(resposta) -> bool:
 
 def credito(resposta) -> float:
     return C.VALOR_RESPOSTA.get(resposta, 0.0)
+
+
+def anulada(p, q: str) -> bool:
+    """A pergunta não vale neste preenchimento (loja sem supervisor e pergunta do supervisor)."""
+    return bool(p["supervisao_especial"]) and q in C.PERGUNTAS_DO_SUPERVISOR
+
+
+def ponto_da_pergunta(p, q: str) -> float:
+    """Quanto a pergunta vale neste preenchimento: peso do bloco dividido pelas perguntas que valem nele."""
+    if anulada(p, q):
+        return 0.0
+    qs = C.BLOCOS[C.BLOCO_DA_PERGUNTA[q]]["perguntas"]
+    return C.BLOCOS[C.BLOCO_DA_PERGUNTA[q]]["peso"] / sum(not anulada(p, x) for x in qs)
 
 
 def em_transicao(comp) -> bool:
@@ -369,11 +392,13 @@ def hierarquia_do_mes(val: pd.DataFrame, lojas: pd.DataFrame, comp: pd.Timestamp
                                ["Preencheu", "Não preencheu", "Loja nova"], default="Nunca preencheu")
 
     campos = ["score", "maturidade", "ciclo", "quadrante", "risco", "falhas_criticas", "estrutura",
-              "SUPERVISOR", "supervisao_especial", "tipo_especial", "timestamp"] + [f"pct_{b}" for b in C.BLOCOS]
+              "SUPERVISOR", "supervisao_especial", "tipo_especial", "timestamp", "teto_pontos", "perguntas_anuladas"] + [f"pct_{b}" for b in C.BLOCOS]
     info = no_mes[[c for c in campos if c in no_mes.columns]].reset_index()
     cart = cart.merge(info, on="COD_LOJAS", how="left")
     cart["supervisao_especial"] = cart["supervisao_especial"].astype("boolean").fillna(False).astype(bool)
-    cart["conta"] = ~cart["supervisao_especial"]          # entra no score e na cobertura
+    # Desde 07/12/2026 toda loja entra no score e na cobertura (a loja sem supervisor tem as perguntas do
+    # supervisor anuladas no score). A coluna fica para as telas que já filtram por ela.
+    cart["conta"] = True
     return cart.reset_index(drop=True)
 
 
@@ -420,13 +445,13 @@ def comparacao_rede(valor: float, rede: float) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 5. % de Não por bloco e por pergunta (só Q1 a Q36, só lojas que contam)
+# 5. % de Não por bloco e por pergunta (só Q1 a Q36; na loja sem supervisor, sem as perguntas anuladas)
 # ---------------------------------------------------------------------------
 def percentual_nao(val_mes: pd.DataFrame, cods: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
-    base = val_mes[val_mes["COD_LOJAS"].isin(set(cods)) & ~val_mes["supervisao_especial"]]
+    base = val_mes[val_mes["COD_LOJAS"].isin(set(cods))]
     linhas = []
     for q in C.PERGUNTAS:
-        resp = base[q]
+        resp = base.loc[~base["supervisao_especial"], q] if q in C.PERGUNTAS_DO_SUPERVISOR else base[q]
         respondidas = resp.isin(list(C.VALOR_RESPOSTA)).sum()
         linhas.append({"pergunta": q, "bloco": C.BLOCO_DA_PERGUNTA[q],
                        "nao": int(resp.isin(C.RESPOSTAS_NAO).sum()), "respondidas": int(respondidas)})
@@ -443,7 +468,7 @@ def percentual_nao(val_mes: pd.DataFrame, cods: pd.Series) -> tuple[pd.DataFrame
 def ranking(hier: pd.DataFrame, nivel: str, lojas: pd.DataFrame) -> pd.DataFrame:
     """
     nivel 'coordenador' agrupa pelo coordenador do mês; 'regional', pela regional do mês.
-    Lojas com supervisão especial ficam fora da carteira e das preenchidas.
+    Todas as lojas entram (a loja sem supervisor conta com o score sem as perguntas do supervisor).
     """
     chave = "coordenador_mes" if nivel == "coordenador" else "regional_mes"
     base = hier[hier["conta"]]

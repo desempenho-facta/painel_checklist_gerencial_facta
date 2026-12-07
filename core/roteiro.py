@@ -126,21 +126,77 @@ def envios_semana(rot: pd.DataFrame) -> pd.DataFrame:
     return g
 
 
-def adesao(rot: pd.DataFrame, coordenadores: list[str], comp: pd.Timestamp, hoje) -> pd.DataFrame:
-    """Uma linha por coordenador da visão: semanas do mês com roteiro e como foram enviadas."""
+# Ausências do coordenador (datas da aba de lojas, que vem do banco pela Hierarquia diária).
+# Semana em que ele fica fora a maior parte dos dias úteis (3 ou mais) não é cobrada no roteiro.
+TIPOS_AUSENCIA = {"MATERN": "Licença maternidade", "AFAST": "Afastamento", "FERIAS": "Férias"}
+DIAS_FORA_PARA_NAO_COBRAR = 3
+
+
+def periodos_ausencia(lojas: pd.DataFrame) -> dict[str, list[tuple[str, pd.Timestamp, pd.Timestamp]]]:
+    """Por coordenador: lista de (tipo, início, retorno). Fora do trabalho de início (inclusive) até o retorno (exclusive),
+    a mesma regra da tela Férias e ausências. Sem retorno informado, a ausência fica em aberto."""
+    out: dict[str, list] = {}
+    if lojas is None or lojas.empty or "COORDENADOR" not in lojas.columns:
+        return out
+    for nome, g in lojas.groupby("COORDENADOR"):
+        r = g.iloc[0]
+        lista = []
+        for t, rot in TIPOS_AUSENCIA.items():
+            ini, ret = r.get(f"{t}_INI_COORD", pd.NaT), r.get(f"{t}_RET_COORD", pd.NaT)
+            if pd.notna(ini):
+                lista.append((rot, pd.Timestamp(ini), pd.Timestamp(ret) if pd.notna(ret) else pd.NaT))
+        if lista:
+            out[nome] = lista
+    return out
+
+
+def ausente_na_semana(periodos, segunda) -> tuple[str, pd.Timestamp] | None:
+    """(tipo, retorno) quando o coordenador fica fora em 3 ou mais dias úteis da semana; senão, None."""
+    segunda = pd.Timestamp(segunda)
+    dias = [segunda + pd.Timedelta(days=i) for i in range(5)]
+    for tipo, ini, ret in periodos or []:
+        fora = sum(ini <= d and (pd.isna(ret) or d < ret) for d in dias)
+        if fora >= DIAS_FORA_PARA_NAO_COBRAR:
+            return tipo, ret
+    return None
+
+
+def situacao_coordenador(periodos, hoje) -> str:
+    """Texto da situação de hoje: Ativo ou o tipo de ausência com o retorno previsto."""
+    hoje = pd.Timestamp(hoje)
+    hoje = (hoje.tz_localize(None) if hoje.tzinfo else hoje).normalize()
+    for tipo, ini, ret in periodos or []:
+        if ini <= hoje and (pd.isna(ret) or hoje < ret):
+            return f"{tipo} até {ret:%d/%m/%Y}" if pd.notna(ret) else f"{tipo} (sem data de retorno)"
+    return "Ativo"
+
+
+def adesao(rot: pd.DataFrame, coordenadores: list[str], comp: pd.Timestamp, hoje,
+           ausencias: dict | None = None) -> pd.DataFrame:
+    """Uma linha por coordenador da visão: semanas do mês com roteiro e como foram enviadas.
+
+    semanas_mes: semanas esperadas, sem as semanas em que o coordenador estava de licença, afastado ou de férias
+    (regra de ausente_na_semana). semanas_ausente: as que ficaram fora da conta.
+    """
     semanas = semanas_do_mes(comp, hoje)
     env = envios_semana(rot)
     env = env[env["semana"].isin(semanas)]
+    ausencias = ausencias or {}
     linhas = []
     for c in coordenadores:
         e = env[env["COORDENADOR"] == c]
+        fora = [s for s in semanas if ausente_na_semana(ausencias.get(c), s)]
+        esperadas = [s for s in semanas if s not in fora]
+        e_conta = e[e["semana"].isin(esperadas)]
         linhas.append({
             "COORDENADOR": c,
-            "semanas_mes": len(semanas),
-            "semanas_com_roteiro": len(e),
-            "antes_da_semana": int((e["antecedencia"] == "Antes da semana").sum()),
-            "reeditadas": int((e["versoes"] > 1).sum()),
+            "semanas_mes": len(esperadas),
+            "semanas_ausente": len(fora),
+            "semanas_com_roteiro": len(e_conta),
+            "antes_da_semana": int((e_conta["antecedencia"] == "Antes da semana").sum()),
+            "reeditadas": int((e_conta["versoes"] > 1).sum()),
             "ultimo_envio": rot.loc[rot["COORDENADOR"] == c, "ts"].max() if len(rot) else pd.NaT,
+            "situacao": situacao_coordenador(ausencias.get(c), hoje),
         })
     df = pd.DataFrame(linhas)
     if df.empty:
