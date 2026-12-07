@@ -15,16 +15,17 @@ pre = h[(h["status"] == "Preencheu") & h["conta"]]
 val_mes = d["validos"][d["validos"]["competencia"] == ctx.comp].set_index("COD_LOJAS")
 
 if pre.empty:
-    st.info("Nenhum preenchimento que conte neste mês para esta visão.")
+    st.info("Nenhum preenchimento neste mês para esta visão.")
     st.stop()
 
 st.markdown("#### Onde o dinheiro está escapando")
 st.caption("Nível de risco: quantas falhas a loja teve em Q31 (inadimplência), Q24 (pendências) e Q32 (portabilidade). "
-           "Falha é Não, Nunca ou Às vezes.")
+           "Falha é Não, Nunca ou Às vezes. Loja sem supervisor fica como Não avaliado, porque as três perguntas são do "
+           "supervisor.")
 cont = pre["risco"].value_counts().reindex(list(ui.CORES_RISCO)).fillna(0).astype(int)
 ui.cards([dict(numero=int(cont[n]), rotulo=n, sub=f"{ui.pct(cont[n] / len(pre), 0)} das lojas",
                cor=ui.VERDE_CLARO if n == "Sem risco" else cor, ajuda=C.AJUDA["risco"])
-          for n, cor in ui.CORES_RISCO.items()], minimo=160)
+          for n, cor in ui.CORES_RISCO.items() if n != C.RISCO_NAO_AVALIADO or cont[n]], minimo=160)
 
 risco = pre[pre["falhas_criticas"] > 0].copy()
 for q, tema in C.PERGUNTAS_RISCO.items():
@@ -241,8 +242,10 @@ else:
     ordem_sit = {"Fora do prazo": 0, "Dentro do prazo": 1, "Sem prazo definido": 2}
     t = (ch.assign(_o=ch["situacao_sla"].map(ordem_sit))
          .sort_values(["_o", "dias_aberto"], ascending=[True, False]).reset_index(drop=True))
+    coord_ch = pre.set_index("COD_LOJAS")["coordenador_mes"]
     tab = pd.DataFrame({
-        "Loja": t["LOJA"], "Motivo": t["motivo"].str.capitalize(), "Chamado": t["chamado"],
+        "Loja": t["LOJA"], "Coordenador": t["COD_LOJAS"].map(coord_ch).fillna("").str.title(),
+        "Motivo": t["motivo"].str.capitalize(), "Chamado": t["chamado"],
         "Aberto em": t["abertura"].dt.strftime("%d/%m/%Y").fillna(""),
         "Dias em aberto": t["dias_aberto"].map(lambda v: "" if pd.isna(v) else str(int(v))),
         "Prazo (dias)": t["sla"].map(lambda v: "sem prazo" if pd.isna(v) else str(int(v))),
@@ -257,7 +260,7 @@ else:
     tabela_com_atuacao(tab, chaves, extras, "form_chamados",
                        {"Situação": {"Fora do prazo": C.COR_VERMELHO, "Dentro do prazo": C.COR_VERDE},
                         "Coerência": cor_coer},
-                       {"Loja": 240, "Motivo": 210, "Coerência": 200, "Detalhe": 340})
+                       {"Loja": 240, "Coordenador": 180, "Motivo": 210, "Coerência": 200, "Detalhe": 340})
     if pode_atuar:
         st.caption("Marque Atuado, escolha o status e salve. Cada gravação fica registrada na aba "
                    f"{C.ABA_ATUACOES} da planilha, com o nome de quem salvou e a hora.")

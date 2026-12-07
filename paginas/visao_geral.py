@@ -26,12 +26,12 @@ ui.cards([
     dict(numero=ind["preenchidas"], rotulo="Lojas preenchidas", sub=f"de {ind['carteira']} na carteira do mês",
          cor=ui.VERDE_CLARO, ajuda=C.AJUDA["carteira"]),
     dict(numero=ui.pct(ind["cobertura"]), rotulo="Cobertura",
-         sub=f"{ind['preenchidas_calculo']} de {ind['carteira_calculo']} que contam",
+         sub=f"{ind['preenchidas']} de {ind['carteira']} lojas da carteira",
          cor=ui.cor_cobertura(ind["cobertura"]), ajuda=C.AJUDA["cobertura"]),
     dict(numero=ind["pendentes"], rotulo="Lojas pendentes", sub=f"{ind['lojas_novas']} lojas novas",
          cor=ui.VERMELHO_CLARO if ind["pendentes"] else ui.VERDE_CLARO, ajuda=C.AJUDA["status"]),
     dict(numero=ui.num(ind["score"]), rotulo="Score médio",
-         sub=f"rede em {ui.num(rede['score'])} · {comp_rede}" if comp_rede else "média das lojas que contam",
+         sub=f"rede em {ui.num(rede['score'])} · {comp_rede}" if comp_rede else "média das lojas que preencheram",
          cor=ui.cor_score(ind["score"]), ajuda=C.AJUDA["score"]),
     dict(numero=ui.pct(ind["pct_maduras"]), rotulo="Lojas maduras", sub=f"{ind['reativas']} reativas",
          cor=ui.VERDE_CLARO, ajuda=C.AJUDA["maturidade"]),
@@ -55,11 +55,12 @@ if ctx.nivel in ("coordenador", "regional"):
     else:
         st.info("Sem posição no ranking neste mês.")
 
-# Supervisão especial em destaque
+# Lojas sem supervisor em destaque
 esp = h[h["supervisao_especial"]]
 if len(esp):
-    texto = (f"<b>{len(esp)} {'loja' if len(esp) == 1 else 'lojas'} com supervisão especial neste mês, "
-             f"fora do score e da cobertura.</b> As respostas foram mantidas como gravadas.")
+    texto = (f"<b>{len(esp)} {'loja' if len(esp) == 1 else 'lojas'} sem supervisor neste mês.</b> Elas contam na "
+             "cobertura e no score, mas as perguntas que dependem do supervisor não valem: o score usa só as demais, "
+             "na mesma escala de 0 a 100, e o risco fica Não avaliado.")
     if len(esp) <= 12:
         nomes = ", ".join(f"{l.split(' - ')[1].replace('LOJA ', '').title() if ' - ' in l else l} ({s})"
                           for l, s in zip(esp["LOJA"], esp["tipo_especial"]))

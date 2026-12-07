@@ -1,3 +1,5 @@
+import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -15,46 +17,63 @@ coords = sorted(h["coordenador_mes"].dropna().unique())
 rot_v = rot[rot["COORDENADOR"].isin(coords)]
 
 ui.faixa("O roteiro não é obrigatório, mas é indicado para todos os coordenadores. Vale a versão mais recente "
-         "de cada semana. <b>Antes da semana</b> é o roteiro enviado até domingo.", pin="Regra")
+         "de cada semana. Semanas em que o coordenador está de licença, afastado ou de férias (3 dias úteis ou mais "
+         "fora) não são cobradas.", pin="Regra")
 
 semanas = RT.semanas_do_mes(ctx.comp, ctx.hoje)
 if not semanas:
     st.info("Ainda não há semanas deste mês para acompanhar.")
     st.stop()
 
-ad = RT.adesao(rot_v, coords, ctx.comp, ctx.hoje)
+aus = RT.periodos_ausencia(d["lojas"])
+ad = RT.adesao(rot_v, coords, ctx.comp, ctx.hoje, aus)
+fora_mes = ad[ad["semanas_mes"] == 0]                  # fora o mês inteiro: não são cobrados
+cobrados = ad[ad["semanas_mes"] > 0]
 env = RT.envios_semana(rot_v)
 env = env[env["semana"].isin(semanas)]
-com = int((ad["semanas_com_roteiro"] > 0).sum())
+fora_semana = {s: {c for c in coords if RT.ausente_na_semana(aus.get(c), s)} for s in semanas}
+env_conta = env.loc[pd.Series([c not in fora_semana[s] for c, s in zip(env["COORDENADOR"], env["semana"])],
+                                  index=env.index, dtype=bool)]
+com = int((cobrados["semanas_com_roteiro"] > 0).sum())
 possiveis = int(ad["semanas_mes"].sum())
 feitas = int(ad["semanas_com_roteiro"].sum())
-antes = int((env["antecedencia"] == "Antes da semana").sum())
-reed = int((env["versoes"] > 1).sum())
+antes = int((env_conta["antecedencia"] == "Antes da semana").sum())
+reed = int((env_conta["versoes"] > 1).sum())
+n_semanas = len(semanas)
 
 ui.cards([
-    dict(numero=f"{com} de {len(coords)}", rotulo="Coordenadores com roteiro", sub="mandaram ao menos uma semana no mês",
-         cor=ui.cor_cobertura(com / len(coords) if coords else None)),
-    dict(numero=ui.pct(feitas / possiveis if possiveis else None, 0), rotulo="Semanas com roteiro",
-         sub=f"{feitas} de {possiveis} semanas possíveis", cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
-         ajuda="Semanas que começam no mês, até a semana atual, multiplicadas pelos coordenadores da visão."),
-    dict(numero=ui.pct(antes / feitas if feitas else None, 0), rotulo="Enviados antes da semana",
-         sub=f"{antes} de {feitas} roteiros", cor=ui.cor_cobertura(antes / feitas if feitas else None)),
-    dict(numero=reed, rotulo="Semanas reeditadas", sub=ui.pct(reed / feitas if feitas else None, 0) + " dos roteiros",
+    dict(numero=f"{com} de {len(cobrados)}", rotulo="Coordenadores que mandaram roteiro",
+         sub="pelo menos uma semana neste mês", cor=ui.cor_cobertura(com / len(cobrados) if len(cobrados) else None),
+         ajuda="Não entram os coordenadores de licença, afastados ou de férias o mês inteiro."),
+    dict(numero=ui.pct(feitas / possiveis if possiveis else None, 0), rotulo="Semanas com roteiro enviado",
+         sub=f"{feitas} de {possiveis} semanas esperadas", cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
+         ajuda=f"Semanas esperadas: as {n_semanas} {'semana' if n_semanas == 1 else 'semanas'} do mês até agora, para "
+               "cada coordenador da visão, sem as semanas de licença, afastamento ou férias. Exemplo: 10 coordenadores "
+               "e 2 semanas dão 20 semanas esperadas; se 15 tiverem roteiro, a adesão é de 75%."),
+    dict(numero=ui.pct(antes / feitas if feitas else None, 0), rotulo="Roteiros enviados com antecedência",
+         sub=f"{antes} de {feitas} chegaram até o domingo anterior", cor=ui.cor_cobertura(antes / feitas if feitas else None)),
+    dict(numero=reed, rotulo="Roteiros alterados depois do envio",
+         sub=ui.pct(reed / feitas if feitas else None, 0) + " dos roteiros do mês",
          cor=C.COR_AMBAR if reed else ui.VERDE_CLARO),
 ], minimo=190)
+if len(fora_mes):
+    nomes = ", ".join(f"{c.title()} ({sit.lower()})" for c, sit in zip(fora_mes["COORDENADOR"], fora_mes["situacao"]))
+    ui.destaque(f"<b>Fora da cobrança neste mês:</b> {html.escape(nomes)}.")
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Coordenadores com roteiro por semana", f"de {len(coords)} na visão")
-    por_sem = [int((env["semana"] == s).sum()) for s in semanas]
-    nomes_sem = [sorted(env.loc[env["semana"] == s, "COORDENADOR"].str.title()) for s in semanas]
-    faltam = [sorted(set(coords) - set(env.loc[env["semana"] == s, "COORDENADOR"])) for s in semanas]
-    hover = [f"<b>Semana de {RT.rotulo_semana(s)}</b><br>Sem roteiro ({len(f)}):<br>" + ui.lista_hover([x.title() for x in f])
-             for s, f in zip(semanas, faltam)]
+    ui.secao("Quantos coordenadores mandaram roteiro em cada semana", "passe o mouse para ver quem faltou")
+    por_sem = [int((env_conta["semana"] == s).sum()) for s in semanas]
+    faltam = [sorted(set(coords) - fora_semana[s] - set(env.loc[env["semana"] == s, "COORDENADOR"])) for s in semanas]
+    hover = [f"<b>Semana de {RT.rotulo_semana(s)}</b><br>Mandaram: {n} de {len(coords) - len(fora_semana[s])}"
+             + (f" ({len(fora_semana[s])} de licença, afastado ou de férias)" if fora_semana[s] else "")
+             + f"<br><br>Sem roteiro ({len(f)}):<br>" + ui.lista_hover([x.title() for x in f])
+             for s, f, n in zip(semanas, faltam, por_sem)]
     ui.grafico(ui.barras_h(por_sem, [RT.rotulo_semana(s) for s in semanas], [C.COR_AZUL] * len(semanas),
                            altura=70 + 46 * len(semanas), hover=hover))
 with c2:
-    ui.secao("Quando o roteiro foi enviado", "primeiro envio de cada semana")
+    ui.secao("Quando o roteiro chegou", "data do primeiro envio de cada semana")
+    env = env_conta
     cont = [int((env["antecedencia"] == a).sum()) for a in RT.ORDEM_ANTECEDENCIA]
     cores = [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", ui.VERMELHO_CLARO]
     hover = []
@@ -67,7 +86,7 @@ with c2:
 # Uso do tempo
 rot_mes = rot_v[rot_v["competencia"] == ctx.comp]
 uso = RT.uso_do_tempo(rot_mes)
-ui.secao("Como os dias foram planejados no mês", "dias de visita, base, feriado e folga por coordenador")
+ui.secao("Como cada coordenador planejou os dias do mês", "dias de visita, base, feriado e folga no roteiro")
 if uso.empty:
     st.caption("Nenhum roteiro neste mês.")
 else:
@@ -86,17 +105,27 @@ dias = uso.set_index("COORDENADOR")[RT.TIPOS] if not uso.empty else pd.DataFrame
 tab = pd.DataFrame({
     "Coordenador": ad["COORDENADOR"].str.title(),
     "Regional": ad["COORDENADOR"].map(regional.to_dict()).fillna("").str.title(),
-    "Semanas com roteiro": ad["semanas_com_roteiro"].astype(str) + " de " + ad["semanas_mes"].astype(str),
+    "Situação": ad["situacao"],
+    "Semanas com roteiro": [("não cobrado no mês" if e == 0 else f"{f} de {e}")
+                            + (f" ({a} fora da conta)" if a and e else "")
+                            for f, e, a in zip(ad["semanas_com_roteiro"], ad["semanas_mes"], ad["semanas_ausente"])],
     "Antes da semana": ad["antes_da_semana"],
     "Reeditadas": ad["reeditadas"],
     "Dias de visita": ad["COORDENADOR"].map(dias["VISITA"].to_dict() if "VISITA" in dias else {}).fillna(0).astype(int),
     "Dias na base": ad["COORDENADOR"].map(dias["BASE"].to_dict() if "BASE" in dias else {}).fillna(0).astype(int),
     "Último envio": ad["ultimo_envio"].map(lambda x: "nunca enviou" if pd.isna(x) else f"{x:%d/%m/%Y}"),
-    "_o": ad["adesao"],
+    "_o": ad["adesao"].fillna(9),
 }).sort_values(["_o", "Coordenador"]).drop(columns="_o")
-ui.secao("Adesão por coordenador", "quem está sem roteiro aparece primeiro")
-st.dataframe(tab, hide_index=True, use_container_width=True, height=min(38 * (len(tab) + 1), 720),
+ui.secao("Adesão por coordenador", "quem está sem roteiro aparece primeiro; quem está de licença ou afastado, no fim")
+st.dataframe(ui.estilo_tabela(tab, {"Situação": {v: C.COR_AZUL for v in tab["Situação"].unique() if v != "Ativo"}}),
+             hide_index=True, use_container_width=True, height=min(38 * (len(tab) + 1), 720),
              column_config={"Coordenador": st.column_config.TextColumn(width=260, pinned=True),
                             "Regional": st.column_config.TextColumn(width=220),
+                            "Situação": st.column_config.TextColumn(width=230, help="Situação de hoje pelas datas de "
+                                "férias, afastamento e licença maternidade da aba de lojas (vêm do banco)."),
+                            "Semanas com roteiro": st.column_config.TextColumn(width=200, help="Semanas do mês com "
+                                "roteiro, das semanas esperadas. Semanas de licença, afastamento ou férias ficam fora."),
+                            "Antes da semana": st.column_config.NumberColumn(help="Roteiros que chegaram até o domingo anterior à semana."),
+                            "Reeditadas": st.column_config.NumberColumn(help="Semanas em que o roteiro foi alterado depois do envio."),
                             "Dias na base": st.column_config.NumberColumn(
                                 help="Dias marcados como BASE: trabalho na loja que serve de base do coordenador.")})

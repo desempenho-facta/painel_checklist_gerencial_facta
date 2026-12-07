@@ -57,7 +57,7 @@ with b:
                            font=dict(color=ui.VERMELHO_CLARO, size=11))
     fig.update_layout(**ui.LAYOUT_GRAFICO, height=320, yaxis=dict(range=[0, 1.18], tickformat=".0%", gridcolor="#3a3838"))
     ui.grafico(fig)
-st.caption("Cobertura e score sem as lojas com supervisão especial de cada mês.")
+st.caption("Lojas sem supervisor entram com o score calculado sem as perguntas do supervisor.")
 
 st.markdown("**Lojas mês a mês** (score do último preenchimento de cada mês)")
 h_sel = ctx.hier()

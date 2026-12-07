@@ -10,15 +10,15 @@ h = ctx.hier()
 pre = h[(h["status"] == "Preencheu") & h["conta"]]
 
 if pre.empty:
-    st.info("Nenhum preenchimento que conte neste mês para esta visão.")
+    st.info("Nenhum preenchimento neste mês para esta visão.")
     st.stop()
 
 QUADRANTES = {"Treina e domina": C.COR_VERDE, "Talento natural": C.COR_AZUL,
-              "Treino ineficaz": C.COR_AMBAR, "Crítico": C.COR_VERMELHO}
+              "Treino ineficaz": C.COR_AMBAR, "Sem treino e sem domínio": C.COR_VERMELHO}
 EXPLICA_Q = {"Treina e domina": "treina (Treinar 60% ou mais) e a equipe domina o método",
              "Talento natural": "a equipe domina o método, mas a loja treina pouco",
              "Treino ineficaz": "treina, mas o treino ainda não virou domínio do método",
-             "Crítico": "treina pouco e a equipe não domina o método"}
+             "Sem treino e sem domínio": "treina pouco e a equipe não domina o método"}
 CICLOS = {"Ciclo fechado": C.COR_VERDE, "Esforço sem acompanhamento": C.COR_AMBAR,
           "Exige sem preparar": "#E07020", "Ciclo frágil": C.COR_VERMELHO}
 EXPLICA_C = {"Ciclo fechado": "Treinar, Verificar e Acompanhar com 60% ou mais",
@@ -26,7 +26,7 @@ EXPLICA_C = {"Ciclo fechado": "Treinar, Verificar e Acompanhar com 60% ou mais",
              "Exige sem preparar": "verifica ou acompanha sem treinar",
              "Ciclo frágil": "Treinar, Verificar e Acompanhar abaixo de 60%"}
 
-ui.faixa(f"<b>{len(pre)} lojas</b> que preencheram e contam no mês. Dois olhares: em que ponto do ciclo de gestão a loja "
+ui.faixa(f"<b>{len(pre)} lojas</b> que preencheram no mês. Dois olhares: em que ponto do ciclo de gestão a loja "
          "está, e se o treino está virando domínio do método.", pin="Leitura")
 
 a, b = st.columns(2, gap="large")

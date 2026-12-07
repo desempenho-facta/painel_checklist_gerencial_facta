@@ -19,11 +19,12 @@ por_bloco, por_perg = R.percentual_nao(val_mes, h["COD_LOJAS"])
 _, perg_rede = R.percentual_nao(val_mes, ctx.hier_total()["COD_LOJAS"])
 bloco_rede, _ = R.percentual_nao(val_mes, ctx.hier_total()["COD_LOJAS"])
 if por_bloco["respondidas"].sum() == 0:
-    st.info("Nenhum preenchimento que conte neste mês para esta visão.")
+    st.info("Nenhum preenchimento neste mês para esta visão.")
     st.stop()
 
 n_lojas = int(por_perg["respondidas"].max())
-ui.faixa(f"<b>{n_lojas} lojas</b> que contam no mês. Só as perguntas de 1 a 36, sem as lojas com supervisão especial. "
+ui.faixa(f"<b>{n_lojas} lojas</b> que preencheram no mês. Só as perguntas de 1 a 36; nas lojas sem supervisor, "
+         "as perguntas do supervisor ficam fora da conta. "
          "Conta como Não: Não, Nunca e Às vezes."
          + (" Passe o mouse para comparar com a rede." if ctx.nivel != "rede" else ""), pin="Base")
 

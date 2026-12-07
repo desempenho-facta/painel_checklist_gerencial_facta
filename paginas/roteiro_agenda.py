@@ -5,6 +5,7 @@ import streamlit as st
 
 from core import config as C
 from core import dados
+from core import regras as R
 from core import roteiro as RT
 from core import ui
 
@@ -33,9 +34,9 @@ st.markdown(f"""
 .fx-dia .chk {{ color:#4CAF50; font-size:12px; font-weight:700; margin-top:6px; }}
 </style>""", unsafe_allow_html=True)
 
-if rot_v.empty:
-    st.info("Nenhum roteiro enviado pelos coordenadores desta visão.")
-    st.stop()
+mes_txt = R.rotulo_mes(ctx.comp)
+aus = RT.periodos_ausencia(d["lojas"])
+com_rot_mes = set(rot_v.loc[rot_v["competencia"] == ctx.comp, "COORDENADOR"])
 
 c1, c2 = st.columns([1.4, 1], vertical_alignment="bottom")
 with c1:
@@ -43,19 +44,44 @@ with c1:
         coord = ctx.nome
         st.text_input("Coordenador", coord.title(), disabled=True)
     else:
-        com_rot = sorted(rot_v["COORDENADOR"].unique())
-        coord = st.selectbox("Coordenador", com_rot, format_func=str.title, key="agenda_coord")
+        def rotulo(c):
+            if c in com_rot_mes:
+                return c.title()
+            sit = RT.situacao_coordenador(aus.get(c), ctx.hoje)
+            return c.title() + (f" · {sit.split(' até ')[0].split(' (')[0].lower()}" if sit != "Ativo"
+                                else f" · sem roteiro em {mes_txt.split(' de ')[0]}")
+        coord = st.selectbox("Coordenador", coords, format_func=rotulo, key="agenda_coord")
+
+if ctx.nivel != "coordenador":
+    sem = [c for c in coords if c not in com_rot_mes and RT.situacao_coordenador(aus.get(c), ctx.hoje) == "Ativo"]
+    if sem:
+        st.caption(f"{len(sem)} de {len(coords)} coordenadores desta visão ainda sem roteiro em {mes_txt} "
+                   "(na lista acima, o nome vem marcado). Quem está de licença, afastado ou de férias não entra nessa conta.")
+
+situacao = RT.situacao_coordenador(aus.get(coord), ctx.hoje)
 semanas = sorted(rot_v.loc[rot_v["COORDENADOR"] == coord, "semana"].unique(), reverse=True)
+no_mes = [s for s in semanas if pd.Timestamp(s).to_period("M") == ctx.comp.to_period("M")]
+if not no_mes:
+    if situacao != "Ativo":
+        ui.destaque(f"<b>{html.escape(coord.title())} está com {html.escape(situacao.lower())}.</b> "
+                    "Por isso não há cobrança de roteiro neste período.")
+    else:
+        ui.destaque(f"<b>Sem roteiro preenchido em {mes_txt}.</b> {html.escape(coord.title())} ainda não mandou "
+                    "nenhuma semana deste mês. A agenda serve para acompanhar o roteiro do mês; "
+                    + ("as semanas abaixo são de meses anteriores e ficam só como histórico." if semanas
+                       else "também não há roteiros anteriores."))
 if not semanas:
-    st.info("Este coordenador ainda não mandou roteiro.")
     st.stop()
+
 hoje = pd.Timestamp(ctx.hoje).tz_localize(None).normalize()
 segunda_atual = hoje - pd.Timedelta(days=hoje.weekday())
-no_mes = [s for s in semanas if pd.Timestamp(s).to_period("M") == ctx.comp.to_period("M")]
 padrao = next((s for s in semanas if s <= segunda_atual and s in no_mes), no_mes[0] if no_mes else semanas[0])
 with c2:
-    semana = st.selectbox("Semana", semanas, index=semanas.index(padrao), format_func=RT.rotulo_semana,
+    semana = st.selectbox("Semana", semanas, index=semanas.index(padrao),
+                          format_func=lambda s: RT.rotulo_semana(s) + ("" if s in no_mes else " · histórico"),
                           key=f"agenda_semana_{coord}")
+if semana not in no_mes and no_mes:
+    st.caption(f"Semana de outro mês, só para histórico. As semanas de {mes_txt} estão no início da lista.")
 
 dias = rot_v[(rot_v["COORDENADOR"] == coord) & (rot_v["semana"] == semana)].sort_values("data")
 todas = rot[(rot["COORDENADOR"] == coord) & (rot["semana"] == semana)]

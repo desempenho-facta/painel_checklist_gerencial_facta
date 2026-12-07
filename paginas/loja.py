@@ -32,8 +32,8 @@ if ate_mes.empty:
     st.stop()
 p = ate_mes.iloc[-1]
 
-# Média da rede por bloco no mês do preenchimento (só lojas que contam)
-rede_mes = val[(val["competencia"] == p["competencia"]) & ~val["supervisao_especial"]]
+# Média da rede por bloco no mês do preenchimento (todas as lojas que preencheram)
+rede_mes = val[val["competencia"] == p["competencia"]]
 rede_blocos = {bl: rede_mes[f"pct_{bl}"].mean() for bl in C.BLOCOS} if len(rede_mes) else None
 grave_df = R.casos_graves(hist, p["competencia"])
 grave = grave_df.iloc[0] if len(grave_df) else None
@@ -55,8 +55,11 @@ else:
              f"{html.escape(p['COORDENADOR'].title())} · supervisor {html.escape(p['SUPERVISOR'].title())}",
              pin="Preenchimento")
 if p["supervisao_especial"]:
-    ui.destaque(f"<b>Supervisão especial ({html.escape(p['tipo_especial'])}).</b> As respostas estão como foram gravadas, "
-                "mas esta loja não entra no score nem na cobertura do coordenador neste mês.")
+    ui.destaque(f"<b>{C.ROTULO_SEM_SUPERVISOR}{'' if p['tipo_especial'].upper() == 'LOJA SEM SUPERVISOR' else ' (' + html.escape(p['tipo_especial']) + ')'}.</b> As {p['perguntas_anuladas']} perguntas "
+                f"que dependem do supervisor não valem neste mês, então a loja podia somar até "
+                f"{ui.num(p['teto_pontos'], 1)} pontos em vez de 100. O score abaixo é o aproveitamento nas perguntas que "
+                "valem, convertido para a escala de 0 a 100: a loja não ganha ponto pelas perguntas anuladas. "
+                "O risco fica Não avaliado, porque as três perguntas de risco são do supervisor.")
 if grave is not None:
     partes = ", ".join(f"{html.escape(s)} há {n} {'preenchimento' if n == 1 else 'preenchimentos seguidos'}"
                        for s, n in grave["por_sinal"].items())
@@ -93,8 +96,11 @@ with dir_:
         dict(numero=ui.num(p["score"]), rotulo="Score", sub="de 0 a 100", cor=ui.cor_score(p["score"]), ajuda=C.AJUDA["score"]),
         dict(numero=p["maturidade"], rotulo="Maturidade", sub=C.DEFINICAO_MATURIDADE[p["maturidade"]],
              cor=ui.CORES_MATURIDADE[p["maturidade"]].replace(C.COR_VERDE, ui.VERDE_CLARO), ajuda=C.AJUDA["maturidade"]),
-        dict(numero=p["risco"], rotulo="Nível de risco", sub=f"{p['falhas_criticas']} de 3 perguntas críticas com Não",
-             cor=ui.VERMELHO_CLARO if p["falhas_criticas"] >= 2 else C.COR_AMBAR if p["falhas_criticas"] else ui.VERDE_CLARO,
+        dict(numero=p["risco"], rotulo="Nível de risco",
+             sub="perguntas de risco anuladas (sem supervisor)" if p["risco"] == C.RISCO_NAO_AVALIADO
+             else f"{p['falhas_criticas']} de 3 perguntas críticas com Não",
+             cor="#bdbdbd" if p["risco"] == C.RISCO_NAO_AVALIADO else ui.VERMELHO_CLARO if p["falhas_criticas"] >= 2
+             else C.COR_AMBAR if p["falhas_criticas"] else ui.VERDE_CLARO,
              ajuda=C.AJUDA["risco"]),
         dict(numero=p["ciclo"], rotulo="Ciclo de gestão", sub="treinar, verificar e acompanhar", ajuda=C.AJUDA["ciclo"]),
         dict(numero=p["quadrante"], rotulo="Quadrante do treino", sub="treinar x domínio de método", ajuda=C.AJUDA["quadrante"]),
@@ -125,7 +131,7 @@ if len(demandas):
                      hide_index=True, use_container_width=True)
 
 # Pontos de melhoria: perguntas com Não, por bloco
-naos = [(bl, q) for bl, b_ in C.BLOCOS.items() for q in b_["perguntas"] if R.e_nao(p[q])]
+naos = [(bl, q) for bl, b_ in C.BLOCOS.items() for q in b_["perguntas"] if R.e_nao(p[q]) and not R.anulada(p, q)]
 st.markdown(f"**Pontos de melhoria** ({len(naos)} {'pergunta' if len(naos) == 1 else 'perguntas'} com Não)",
             help="Lista as respostas Não, Nunca ou Às vezes. Os pontos perdidos são do bloco inteiro, "
                  "contando também o que faltou nas respostas Quase sempre. " + C.AJUDA["escala"])
@@ -154,7 +160,13 @@ with st.expander("Ver as 36 respostas do preenchimento"):
         for q in b_["perguntas"]:
             r = p[q]
             cor = C.COR_RESPOSTA.get(r, "#555")
-            pts = C.PONTO_POR_SIM[q] * R.credito(r)
+            if R.anulada(p, q):
+                partes.append(
+                    f'<div class="fx-resp"><div class="q">{q}</div><div class="t">{html.escape(PERGUNTAS_TEXTO[q])}</div>'
+                    f'<div class="r" style="background:#555">{html.escape(r or "vazio")}</div>'
+                    f'<div class="p">não vale</div></div>')
+                continue
+            pts = R.ponto_da_pergunta(p, q) * R.credito(r)
             partes.append(
                 f'<div class="fx-resp"><div class="q">{q}</div><div class="t">{html.escape(PERGUNTAS_TEXTO[q])}</div>'
                 f'<div class="r" style="background:{cor}">{html.escape(r or "vazio")}</div>'
@@ -182,7 +194,7 @@ with g2:
         "Risco": tab["risco"],
         "Coordenador": tab["COORDENADOR"].str.title(),
         "Supervisor": tab["SUPERVISOR"].str.title(),
-        "Supervisão especial": tab["supervisao_especial"].map({True: "Sim", False: ""}),
+        C.ROTULO_SEM_SUPERVISOR: tab["supervisao_especial"].map({True: "Sim", False: ""}),
     }).iloc[::-1], hide_index=True, use_container_width=True, height=min(36 * (len(tab) + 1) + 4, 320),
         column_config={"Mês": st.column_config.TextColumn(width=130), "Coordenador": st.column_config.TextColumn(width=220),
                        "Supervisor": st.column_config.TextColumn(width=220)})

@@ -10,7 +10,7 @@ ctx = st.session_state["ctx"]
 rk_coord, rk_reg = rankings(ctx.comp_iso)
 
 ui.faixa(f"<b>{R.aviso_mes(rk_coord, ctx.comp, ctx.hoje.date())}</b> · lista completa, com o coordenador de cada loja "
-         f"naquele mês. Lojas com supervisão especial ficam fora da conta.", pin=R.rotulo_mes(ctx.comp))
+         f"naquele mês. Lojas sem supervisor entram com o score calculado sem as perguntas do supervisor.", pin=R.rotulo_mes(ctx.comp))
 
 
 def _mostrar(t: pd.DataFrame, destaque_nome: str | None, formatos: dict):

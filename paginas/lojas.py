@@ -11,7 +11,7 @@ f1, f2, f3, f4 = st.columns([1, 1, 1, 0.8], vertical_alignment="bottom")
 status = f1.multiselect("Situação", list(ui.CORES_STATUS), placeholder="Todas", help=C.AJUDA["status"])
 matur = f2.multiselect("Maturidade", list(ui.CORES_MATURIDADE), placeholder="Todas", help=C.AJUDA["maturidade"])
 risco = f3.multiselect("Nível de risco", list(ui.CORES_RISCO), placeholder="Todos", help=C.AJUDA["risco"])
-so_esp = f4.toggle("Só supervisão especial", help=C.AJUDA["supervisao_especial"])
+so_esp = f4.toggle("Só lojas sem supervisor", help=C.AJUDA["supervisao_especial"])
 
 if status:
     h = h[h["status"].isin(status)]
@@ -27,7 +27,7 @@ tab = pd.DataFrame({
     "Coordenador": h["coordenador_mes"].str.title(),
     "Supervisor": h["SUPERVISOR"].fillna("").str.title(),
     "Situação": h["status"],
-    "Supervisão especial": h["supervisao_especial"].map({True: "Sim", False: ""}),
+    C.ROTULO_SEM_SUPERVISOR: h["supervisao_especial"].map({True: "Sim", False: ""}),
     "Score": h["score"].round(2),
     "Maturidade": h["maturidade"].fillna(""),
     "Ciclo": h["ciclo"].fillna(""),
@@ -44,7 +44,7 @@ st.caption(f"{len(tab)} lojas. Passe o cursor no nome das colunas para ver o que
 tab_txt = tab.assign(Score=tab["Score"].map(lambda v: "" if pd.isna(v) else ui.num(v)))
 estilo = ui.estilo_tabela(tab_txt, {
     "Situação": ui.CORES_STATUS, "Maturidade": ui.CORES_MATURIDADE, "Risco": ui.CORES_RISCO,
-    "Supervisão especial": {"Sim": C.COR_LARANJA},
+    C.ROTULO_SEM_SUPERVISOR: {"Sim": C.COR_LARANJA},
     "Estrutura (Q36)": {C.ESTRUTURA_SEM_PENDENCIAS: C.COR_VERDE, C.ESTRUTURA_COM_CHAMADO: C.COR_AZUL,
                         C.ESTRUTURA_SEM_CHAMADO: C.COR_VERMELHO},
 })
@@ -55,7 +55,7 @@ st.dataframe(
         "Coordenador": st.column_config.TextColumn(width=260, help="Coordenador da loja naquele mês."),
         "Supervisor": st.column_config.TextColumn(width=240),
         "Situação": st.column_config.TextColumn(width=130, help=C.AJUDA["status"]),
-        "Supervisão especial": st.column_config.TextColumn(width=150, help=C.AJUDA["supervisao_especial"]),
+        C.ROTULO_SEM_SUPERVISOR: st.column_config.TextColumn(width=150, help=C.AJUDA["supervisao_especial"]),
         "Score": st.column_config.TextColumn(width=80, help=C.AJUDA["score"]),
         "Maturidade": st.column_config.TextColumn(width=160, help=C.AJUDA["maturidade"]),
         "Ciclo": st.column_config.TextColumn(width=220, help=C.AJUDA["ciclo"]),
