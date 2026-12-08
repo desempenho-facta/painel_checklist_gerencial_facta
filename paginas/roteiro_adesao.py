@@ -54,8 +54,10 @@ ui.cards([
          sub="mandaram pelo menos uma semana deste mês", cor=ui.cor_cobertura(com / len(cobrados) if len(cobrados) else None),
          ajuda="Não entram os coordenadores de licença, afastados ou de férias o mês inteiro."),
     dict(numero=ui.pct(feitas / possiveis if possiveis else None, 0), rotulo="Semanas com roteiro enviado",
-         sub=f"{feitas} de {possiveis}: {len(cobrados)} coordenadores x {n_semanas} "
-             f"{'semana' if n_semanas == 1 else 'semanas'} ({', '.join(RT.rotulo_semana(s) for s in semanas)})", cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
+         sub=f"{feitas} de {possiveis} semanas esperadas: {n_semanas} {'semana' if n_semanas == 1 else 'semanas'} "
+             f"({', '.join(RT.rotulo_semana(s) for s in semanas)}) para {len(cobrados)} coordenadores"
+             + (f", menos {len(cobrados) * n_semanas - possiveis} de férias, licença ou afastamento"
+                if len(cobrados) * n_semanas > possiveis else ""), cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
          ajuda=f"Semanas esperadas: as {n_semanas} {'semana' if n_semanas == 1 else 'semanas'} do mês até agora, para "
                "cada coordenador da visão, sem as semanas de licença, afastamento ou férias. Exemplo: 10 coordenadores "
                "e 2 semanas dão 20 semanas esperadas; se 15 tiverem roteiro, a adesão é de 75%."),
