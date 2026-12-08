@@ -6,6 +6,7 @@ import streamlit as st
 
 from core import config as C
 from core import dados
+from core import regras as RG
 from core import roteiro as RT
 from core import ui
 
@@ -21,6 +22,7 @@ ui.faixa("Mostra <b>quem mandou o roteiro de cada semana e quando mandou</b>. O 
 ui.como_ler([
     "**Semana esperada:** cada semana do mês até a atual, para cada coordenador da visão. Com 7 coordenadores e "
     "2 semanas, são 14 semanas esperadas.",
+    "**Semana que vira o mês:** conta nos dois meses. A semana de 30/11 a 04/12 é esperada em novembro e em dezembro.",
     "**Licença, afastamento e férias:** a semana em que a pessoa fica fora 3 dias úteis ou mais não é cobrada.",
     "**Com antecedência:** o roteiro chegou até o domingo antes da semana começar.",
     "**Alterado depois do envio:** o coordenador mudou o roteiro depois de mandar. Vale sempre a última versão.",
@@ -51,8 +53,9 @@ ui.cards([
     dict(numero=f"{com} de {len(cobrados)}", rotulo="Coordenadores que mandaram roteiro",
          sub="mandaram pelo menos uma semana deste mês", cor=ui.cor_cobertura(com / len(cobrados) if len(cobrados) else None),
          ajuda="Não entram os coordenadores de licença, afastados ou de férias o mês inteiro."),
-    dict(numero=ui.pct(feitas / possiveis if possiveis else None, 0), rotulo="Semanas com roteiro",
-         sub=f"{feitas} das {possiveis} semanas esperadas tiveram roteiro", cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
+    dict(numero=ui.pct(feitas / possiveis if possiveis else None, 0), rotulo="Semanas com roteiro enviado",
+         sub=f"{feitas} de {possiveis}: {len(cobrados)} coordenadores x {n_semanas} "
+             f"{'semana' if n_semanas == 1 else 'semanas'} ({', '.join(RT.rotulo_semana(s) for s in semanas)})", cor=ui.cor_cobertura(feitas / possiveis if possiveis else None),
          ajuda=f"Semanas esperadas: as {n_semanas} {'semana' if n_semanas == 1 else 'semanas'} do mês até agora, para "
                "cada coordenador da visão, sem as semanas de licença, afastamento ou férias. Exemplo: 10 coordenadores "
                "e 2 semanas dão 20 semanas esperadas; se 15 tiverem roteiro, a adesão é de 75%."),
@@ -91,8 +94,10 @@ with c2:
 
 # Uso do tempo
 rot_mes = rot_v[rot_v["competencia"] == ctx.comp]
+R_mes = RG.MESES_PT[ctx.comp.month]
 uso = RT.uso_do_tempo(rot_mes)
-ui.secao("Como cada coordenador dividiu os dias do mês", "dias de visita, de base, feriados e folgas no roteiro")
+ui.secao(f"Dias de {R_mes} no roteiro de cada coordenador",
+         f"todos os dias de {R_mes} já enviados, inclusive os que ainda vão chegar; cada dia conta no seu mês")
 if uso.empty:
     st.caption("Nenhum roteiro neste mês.")
 else:
@@ -108,30 +113,48 @@ else:
 # Tabela por coordenador
 regional = h.groupby("coordenador_mes")["regional_mes"].agg(lambda s: s.value_counts().index[0])
 dias = uso.set_index("COORDENADOR")[RT.TIPOS] if not uso.empty else pd.DataFrame(columns=RT.TIPOS)
+enviadas = set(zip(env_conta["COORDENADOR"], env_conta["semana"]))
+
+
+def _semanas_txt(c):
+    partes = []
+    for s in semanas:
+        if c in fora_semana[s]:
+            marca = "fora (ausente)"
+        else:
+            marca = "enviado" if (c, s) in enviadas else "não enviado"
+        partes.append(f"{s:%d/%m}: {marca}")
+    return " · ".join(partes)
+
+
 tab = pd.DataFrame({
     "Coordenador": ad["COORDENADOR"].str.title(),
     "Regional": ad["COORDENADOR"].map(regional.to_dict()).fillna("").str.title(),
-    "Situação": ad["situacao"],
-    "Semanas com roteiro": [("não cobrado no mês" if e == 0 else f"{f} de {e}")
-                            + (f" ({a} fora da conta)" if a and e else "")
-                            for f, e, a in zip(ad["semanas_com_roteiro"], ad["semanas_mes"], ad["semanas_ausente"])],
-    "Com antecedência": ad["antes_da_semana"],
-    "Alterados": ad["reeditadas"],
-    "Dias de visita": ad["COORDENADOR"].map(dias["VISITA"].to_dict() if "VISITA" in dias else {}).fillna(0).astype(int),
-    "Dias na base": ad["COORDENADOR"].map(dias["BASE"].to_dict() if "BASE" in dias else {}).fillna(0).astype(int),
+    "Situação hoje": ad["situacao"],
+    "Semanas enviadas": [("não cobrado no mês" if e == 0 else f"{f} de {e}")
+                         for f, e in zip(ad["semanas_com_roteiro"], ad["semanas_mes"])],
+    "Cada semana": ad["COORDENADOR"].map(_semanas_txt),
+    "Enviadas antes da semana": ad["antes_da_semana"],
+    "Alteradas depois do envio": ad["reeditadas"],
+    f"Dias de visita em {R_mes}": ad["COORDENADOR"].map(dias["VISITA"].to_dict() if "VISITA" in dias else {}).fillna(0).astype(int),
+    f"Dias de base em {R_mes}": ad["COORDENADOR"].map(dias["BASE"].to_dict() if "BASE" in dias else {}).fillna(0).astype(int),
     "Último envio": ad["ultimo_envio"].map(lambda x: "nunca enviou" if pd.isna(x) else f"{x:%d/%m/%Y}"),
     "_o": ad["adesao"].fillna(9),
 }).sort_values(["_o", "Coordenador"]).drop(columns="_o")
 ui.secao("Roteiros por coordenador", "quem está sem roteiro aparece primeiro; quem está de licença ou afastado, no fim")
-st.dataframe(ui.estilo_tabela(tab, {"Situação": {v: C.COR_AZUL for v in tab["Situação"].unique() if v != "Ativo"}}),
+st.dataframe(ui.estilo_tabela(tab, {"Situação hoje": {v: C.COR_AZUL for v in tab["Situação hoje"].unique() if v != "Ativo"}}),
              hide_index=True, use_container_width=True, height=min(38 * (len(tab) + 1), 720),
              column_config={"Coordenador": st.column_config.TextColumn(width=260, pinned=True),
                             "Regional": st.column_config.TextColumn(width=220),
-                            "Situação": st.column_config.TextColumn(width=230, help="Situação de hoje pelas datas de "
-                                "férias, afastamento e licença maternidade da aba de lojas (vêm do banco)."),
-                            "Semanas com roteiro": st.column_config.TextColumn(width=200, help="Semanas do mês com "
-                                "roteiro, das semanas esperadas. Semanas de licença, afastamento ou férias ficam fora."),
-                            "Com antecedência": st.column_config.NumberColumn(help="Roteiros que chegaram antes da semana começar."),
-                            "Alterados": st.column_config.NumberColumn(help="Semanas em que o roteiro foi alterado depois de enviado."),
-                            "Dias na base": st.column_config.NumberColumn(
+                            "Situação hoje": st.column_config.TextColumn(width=200, help="Se a pessoa está ativa, de "
+                                "férias, afastada ou de licença hoje, pelas datas do banco (aba de lojas)."),
+                            "Semanas enviadas": st.column_config.TextColumn(width=150, help="Semanas do mês com "
+                                "roteiro enviado, das semanas esperadas. Semanas de licença, afastamento ou férias ficam fora."),
+                            "Cada semana": st.column_config.TextColumn(width=300, help="Cada semana do mês pela "
+                                "segunda-feira em que começa."),
+                            "Enviadas antes da semana": st.column_config.NumberColumn(
+                                help="Roteiros que chegaram até o domingo antes da semana começar."),
+                            "Alteradas depois do envio": st.column_config.NumberColumn(
+                                help="Semanas em que o roteiro foi mudado depois de enviado. Vale a última versão."),
+                            f"Dias de base em {R_mes}": st.column_config.NumberColumn(
                                 help="Dias marcados como BASE: trabalho na loja que serve de base do coordenador.")})

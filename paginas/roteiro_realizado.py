@@ -33,36 +33,32 @@ if pr.empty:
 pr["situacao"] = RT.classificar_checklist(pr)
 n = len(pr)
 no_dia = int((pr["situacao"] == RT.ORDEM_CHECKLIST[0]).sum())
-com_rot = pr[pr["roteiro_na_semana"]]
-mot = RT.checklists_motivo(rot_v, d["validos"], ctx.comp, ctx.hoje)
-mot = mot[mot["COD_LOJA"].isin(lojas_visao)]
 longe = int((pr["local"] == "Longe da loja").sum())
 
+outro_dia = int((pr["situacao"] == RT.ORDEM_CHECKLIST[1]).sum())
+sem_rot = int(pr["situacao"].isin(RT.ORDEM_CHECKLIST[2:]).sum())
 ui.cards([
-    dict(numero=ui.pct(no_dia / n, 0), rotulo="Checklists feitos no dia da visita", sub=f"{no_dia} de {n} checklists do mês",
-         cor=ui.cor_cobertura(no_dia / n)),
-    dict(numero=ui.pct((com_rot["situacao"] == RT.ORDEM_CHECKLIST[0]).mean() if len(com_rot) else None, 0),
-         rotulo="O mesmo, só de quem tinha roteiro", sub=f"{len(com_rot)} checklists com roteiro na semana",
-         cor=ui.cor_cobertura((com_rot["situacao"] == RT.ORDEM_CHECKLIST[0]).mean() if len(com_rot) else None),
-         ajuda="Só os checklists de coordenadores que tinham roteiro para aquela semana."),
-    dict(numero=f"{int(mot['feito_no_dia'].sum())} de {len(mot)}", rotulo="Visitas marcadas para checklist que saíram no dia",
-         sub=f"{int(mot['feito_no_mes'].sum())} saíram em algum dia do mês",
-         cor=ui.cor_cobertura(mot["feito_no_dia"].mean() if len(mot) else None),
-         ajuda="Dias de visita ou base até hoje marcados no roteiro com o motivo Checklist mensal."),
-    dict(numero=longe, rotulo="Checklists feitos longe da loja", sub=f"a mais de {RT.LONGE_DA_LOJA_KM} km do ponto de costume",
+    dict(numero=f"{no_dia} de {n}", rotulo="Checklists feitos no dia marcado no roteiro",
+         sub=f"{ui.pct(no_dia / n, 0)} dos checklists do mês", cor=ui.cor_cobertura(no_dia / n),
+         ajuda="Checklist preenchido no mesmo dia em que o roteiro marcava visita ou base naquela loja."),
+    dict(numero=outro_dia, rotulo="Checklists feitos em outro dia", sub="a loja estava no roteiro do mês, mas em outra data",
+         cor=C.COR_AMBAR if outro_dia else ui.VERDE_CLARO),
+    dict(numero=sem_rot, rotulo="Checklists sem a loja no roteiro", sub="a loja não estava no roteiro da semana, ou não havia roteiro",
+         cor=ui.VERMELHO_CLARO if sem_rot else ui.VERDE_CLARO),
+    dict(numero=longe, rotulo="Checklists preenchidos longe da loja", sub=f"GPS a mais de {RT.LONGE_DA_LOJA_KM} km do ponto de costume",
          cor=ui.VERMELHO_CLARO if longe else ui.VERDE_CLARO),
 ], minimo=190)
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Quando o checklist saiu, comparado com o roteiro", "passe o mouse para ver as lojas")
+    ui.secao("Dia do checklist comparado com o roteiro", "passe o mouse para ver as lojas")
     cont = [int((pr["situacao"] == s).sum()) for s in RT.ORDEM_CHECKLIST]
     hover = [f"<b>{s}: {c}</b><br>" + ui.lista_hover(sorted(pr.loc[pr["situacao"] == s, "LOJA"])) for s, c in
              zip(RT.ORDEM_CHECKLIST, cont)]
     ui.grafico(ui.barras_h(cont, RT.ORDEM_CHECKLIST, [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", "#666"],
                            altura=70 + 44 * 4, hover=hover))
 with c2:
-    ui.secao("Onde o checklist foi preenchido", "pela localização capturada")
+    ui.secao("Onde o checklist foi preenchido", "pelo GPS do celular, comparado com o ponto de costume da loja")
     locais = ["Na loja", "Longe da loja", "Sem localização", "Sem referência"]
     cont = [int((pr["local"] == s).sum()) for s in locais]
     hover = [f"<b>{s}: {c}</b><br>" + ui.lista_hover(sorted(pr.loc[pr["local"] == s, "LOJA"])) for s, c in zip(locais, cont)]
@@ -96,7 +92,7 @@ st.dataframe(tab, hide_index=True, use_container_width=True, height=min(38 * (le
              column_config={"Coordenador": st.column_config.TextColumn(width=260, pinned=True)})
 
 # Detalhe
-ui.secao("Checklists que não saíram no dia planejado", "para conversar com o coordenador")
+ui.secao("Checklists que não saíram no dia marcado no roteiro", "para conversar com o coordenador")
 fora_dia = pr[pr["situacao"] != RT.ORDEM_CHECKLIST[0]].copy()
 vis = RT.vigentes(rot_v)
 vis = RT.presencas(vis)
@@ -106,13 +102,21 @@ det = pd.DataFrame({
     "Loja": fora_dia["LOJA"],
     "Coordenador": fora_dia["COORDENADOR"].str.title(),
     "Checklist em": fora_dia["timestamp"].dt.strftime("%d/%m/%Y %H:%M"),
-    "Situação": fora_dia["situacao"],
-    "Dias na loja no roteiro": fora_dia["COD_LOJAS"].map(datas).fillna(""),
-    "Local": fora_dia["local"],
-    "Distância da loja": fora_dia["distancia_km"].map(lambda x: "" if pd.isna(x) else f"{x:.1f} km".replace(".", ",")),
+    "Comparado ao roteiro": fora_dia["situacao"],
+    "Dias marcados no roteiro": fora_dia["COD_LOJAS"].map(datas).fillna(""),
+    "Onde preencheu (GPS)": fora_dia["local"],
+    "Distância do ponto de costume": fora_dia["distancia_km"].map(lambda x: "" if pd.isna(x) else f"{x:.1f} km".replace(".", ",")),
 }).sort_values(["Coordenador", "Checklist em"])
-st.dataframe(ui.estilo_tabela(det, {"Local": {"Longe da loja": C.COR_VERMELHO, "Na loja": C.COR_VERDE}}),
+st.dataframe(ui.estilo_tabela(det, {"Onde preencheu (GPS)": {"Longe da loja": C.COR_VERMELHO, "Na loja": C.COR_VERDE}}),
              hide_index=True, use_container_width=True, height=min(38 * (len(det) + 1), 620),
              column_config={"Loja": st.column_config.TextColumn(width=280, pinned=True),
                             "Coordenador": st.column_config.TextColumn(width=240),
-                            "Situação": st.column_config.TextColumn(width=230)})
+                            "Comparado ao roteiro": st.column_config.TextColumn(width=230, help="Se o dia do checklist "
+                                "bate com o dia marcado no roteiro para essa loja."),
+                            "Dias marcados no roteiro": st.column_config.TextColumn(help="Dias deste mês em que o roteiro "
+                                "marcava visita ou base nessa loja."),
+                            "Onde preencheu (GPS)": st.column_config.TextColumn(help="Na loja: o GPS do checklist ficou "
+                                f"a até {RT.LONGE_DA_LOJA_KM} km do ponto onde essa loja costuma ser preenchida. Não diz se "
+                                "o dia bate com o roteiro.")})
+st.caption("Exemplo: Comparado ao roteiro = Loja no roteiro, em outro dia, e Onde preencheu = Na loja: o coordenador "
+           "foi à loja, mas num dia diferente do que tinha marcado.")
