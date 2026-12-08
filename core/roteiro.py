@@ -8,9 +8,10 @@ Quando o coordenador reedita a semana, um novo bloco de 5 linhas é gravado; val
 
 Decisões de 05/11/2026:
 - o roteiro não é obrigatório, mas é indicado; o painel mostra a adesão sem tratar como pendência;
-- meta de visitas por loja: 2 por mês nas lojas de fácil acesso e 1 por mês nas distantes;
-- loja distante: mais de 200 km da base do coordenador. A base é a loja que ele mais marca como BASE
-  no roteiro e a posição de cada loja vem da localização gravada nos checklists;
+- meta de visitas por loja: pelo menos 1 por mês em toda loja (desde 08/12/2026; antes, 2 nas lojas de fácil
+  acesso e 1 nas distantes). Só contam os dias que já passaram; os dias à frente aparecem como planejados;
+- cada dia conta no seu mês: a semana de 30/11 a 04/12 é esperada em novembro e em dezembro (08/12/2026);
+- a distância até a base fica guardada para uso futuro (base e km informados pelos coordenadores);
 - sempre priorizar as lojas que estão há mais tempo sem visita;
 - dia de BASE numa loja conta como presença nela (meta de visitas e cruzamento com o checklist).
 """
@@ -32,8 +33,11 @@ TIPOS_PRESENCA = ("VISITA", "BASE")
 DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"]
 
 DISTANCIA_LOJA_DISTANTE_KM = 200
-META_VISITAS_PERTO = 2
-META_VISITAS_LONGE = 1
+# Meta desde 08/12/2026 (decisão do Wesley): pelo menos 1 dia na loja por mês, para toda loja.
+# Visita e base contam; só valem os dias que já passaram (os dias à frente aparecem como planejados).
+META_VISITAS = 1
+META_VISITAS_PERTO = META_VISITAS          # nomes antigos, mantidos para quem ainda importa
+META_VISITAS_LONGE = META_VISITAS
 PRECISAO_MAX_M = 1000          # só usa localizações de checklist com precisão de até 1 km
 LONGE_DA_LOJA_KM = 5           # checklist feito a mais de 5 km do ponto habitual da loja
 
@@ -92,13 +96,17 @@ def motivos(txt: str) -> list[str]:
 # Semanas do mês e adesão
 # ---------------------------------------------------------------------------
 def semanas_do_mes(comp: pd.Timestamp, hoje) -> list[pd.Timestamp]:
-    """Segundas-feiras das semanas que começam no mês, até a semana atual (a do mês corrente conta)."""
+    """Segundas-feiras das semanas com pelo menos um dia útil no mês, até a semana atual.
+
+    Desde 08/12/2026 cada dia conta no seu mês: a semana de 30/11 a 04/12 tem dias úteis em novembro e em
+    dezembro, então é esperada nos dois meses."""
     comp = pd.Timestamp(comp)
     fim = comp + pd.offsets.MonthEnd(0)
     hoje = pd.Timestamp(hoje).tz_localize(None).normalize() if pd.Timestamp(hoje).tzinfo else pd.Timestamp(hoje).normalize()
     limite = min(fim, hoje - pd.Timedelta(days=hoje.weekday()) + pd.Timedelta(days=6))
-    segundas = pd.date_range(comp, fim, freq="W-MON")
-    return [s for s in segundas if s <= limite]
+    inicio = comp - pd.Timedelta(days=comp.weekday())
+    segundas = pd.date_range(inicio, fim, freq="W-MON")
+    return [s for s in segundas if s <= limite and s + pd.Timedelta(days=4) >= comp]
 
 
 def antecedencia(primeiro_envio: pd.Timestamp, segunda: pd.Timestamp) -> str:
@@ -271,7 +279,7 @@ def base_dos_coordenadores(rot: pd.DataFrame, carteira: pd.DataFrame | None = No
 def distancia_e_meta(carteira: pd.DataFrame, rot: pd.DataFrame, resp: pd.DataFrame) -> pd.DataFrame:
     """
     Para cada loja da carteira (colunas COD_LOJAS e coordenador_mes): base do coordenador,
-    distância até a base e meta de visitas no mês. Sem base ou sem localização, a meta fica a de fácil acesso (2).
+    distância até a base e meta de visitas no mês (META_VISITAS para toda loja desde 08/12/2026).
     """
     pos = posicao_lojas(resp)
     bases = base_dos_coordenadores(rot, carteira)
@@ -284,7 +292,7 @@ def distancia_e_meta(carteira: pd.DataFrame, rot: pd.DataFrame, resp: pd.DataFra
     df.loc[df["COD_LOJAS"] == df["base"], "distancia_km"] = 0.0
     df["acesso"] = np.select([df["base"].isna(), df["distancia_km"].isna(), df["distancia_km"] > DISTANCIA_LOJA_DISTANTE_KM],
                              ["Sem base no roteiro", "Sem localização", "Distante"], default="Fácil acesso")
-    df["meta_visitas"] = np.where(df["acesso"] == "Distante", META_VISITAS_LONGE, META_VISITAS_PERTO)
+    df["meta_visitas"] = META_VISITAS
     return df
 
 
@@ -304,6 +312,7 @@ def cobertura(carteira: pd.DataFrame, rot: pd.DataFrame, resp: pd.DataFrame, com
     dias_mes = no_mes.groupby("COD_LOJA")["data"].nunique()
     dias_base = no_mes[no_mes["TIPO"] == "BASE"].groupby("COD_LOJA")["data"].nunique()
     feitas = no_mes[no_mes["data"] <= hoje].groupby("COD_LOJA")["data"].nunique()
+    planejadas = no_mes[no_mes["data"] > hoje].groupby("COD_LOJA")["data"].nunique()
     ate_hoje = vis[vis["data"] <= hoje]
     ultima = ate_hoje.groupby("COD_LOJA")["data"].max()
     proxima = vis[vis["data"] > hoje].groupby("COD_LOJA")["data"].min()
@@ -313,21 +322,22 @@ def cobertura(carteira: pd.DataFrame, rot: pd.DataFrame, resp: pd.DataFrame, com
     df["visitas_mes"] = cod.map(dias_mes.to_dict()).fillna(0).astype(int)
     df["dias_base_mes"] = cod.map(dias_base.to_dict()).fillna(0).astype(int)
     df["visitas_feitas"] = cod.map(feitas.to_dict()).fillna(0).astype(int)
+    df["visitas_planejadas"] = cod.map(planejadas.to_dict()).fillna(0).astype(int)
     df["ultima_visita"] = pd.to_datetime(cod.map(ultima.to_dict()))
     df["proxima_visita"] = pd.to_datetime(cod.map(proxima.to_dict()))
     df["dias_sem_visita"] = (hoje - df["ultima_visita"]).dt.days
     df["situacao_meta"] = np.select(
-        [df["visitas_mes"] >= df["meta_visitas"], df["visitas_mes"] > 0],
-        ["Meta atingida", "Abaixo da meta"], default="Sem visita no mês")
+        [df["visitas_feitas"] >= df["meta_visitas"], df["visitas_planejadas"] > 0],
+        ORDEM_META[:2], default=ORDEM_META[2])
     return df
 
 
-ORDEM_META = ["Meta atingida", "Abaixo da meta", "Sem visita no mês"]
+ORDEM_META = ["Já visitada no mês", "Visita só planejada", "Sem visita no mês"]
 
 
 def faixa_sem_visita(dias) -> str:
     if pd.isna(dias):
-        return "Nunca visitada"
+        return SEM_VISITA_NO_ROTEIRO
     if dias <= 15:
         return "Até 15 dias"
     if dias <= 30:
@@ -337,7 +347,14 @@ def faixa_sem_visita(dias) -> str:
     return "Mais de 60 dias"
 
 
-ORDEM_SEM_VISITA = ["Até 15 dias", "16 a 30 dias", "31 a 60 dias", "Mais de 60 dias", "Nunca visitada"]
+SEM_VISITA_NO_ROTEIRO = "Nenhuma visita no roteiro"
+ORDEM_SEM_VISITA = ["Até 15 dias", "16 a 30 dias", "31 a 60 dias", "Mais de 60 dias", SEM_VISITA_NO_ROTEIRO]
+
+
+def inicio_do_roteiro(rot: pd.DataFrame):
+    """Primeiro dia com roteiro registrado (para dizer desde quando a loja não aparece)."""
+    v = rot[rot["vigente"]] if len(rot) else rot
+    return v["data"].min() if len(v) else pd.NaT
 
 
 # ---------------------------------------------------------------------------
