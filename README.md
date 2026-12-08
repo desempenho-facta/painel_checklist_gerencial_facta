@@ -19,7 +19,7 @@ então os três sempre mostram os mesmos números.
 
 Painel: Visão geral, Lojas, Diagnóstico da loja, Mês a mês.
 Leituras: Pontos de atenção, O treino está funcionando?, Risco e estrutura, Casos graves.
-Roteiro: Adesão ao roteiro, Cobertura de visitas, Agenda da semana, Planejado x realizado.
+Roteiro: Roteiros enviados, Visitas às lojas, Agenda da semana e Checklist no dia da visita.
 Rede: Ranking, Controle de férias (só Monitoria e Regionais).
 
 O menu das telas fica no topo. Logo abaixo do cabeçalho ficam os filtros: mês, visão (Rede, Regional ou Coordenador) e nome.
