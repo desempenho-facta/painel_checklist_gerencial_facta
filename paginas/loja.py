@@ -59,7 +59,7 @@ if p["supervisao_especial"]:
                 f"que dependem do supervisor não valem neste mês, então a loja podia somar até "
                 f"{ui.num(p['teto_pontos'], 1)} pontos em vez de 100. O score abaixo é o aproveitamento nas perguntas que "
                 "valem, convertido para a escala de 0 a 100: a loja não ganha ponto pelas perguntas anuladas. "
-                "O risco fica Não avaliado, porque as três perguntas de risco são do supervisor.")
+                "O nível de risco usa as respostas de Q24, Q31 e Q32 normalmente.")
 if grave is not None:
     partes = ", ".join(f"{html.escape(s)} há {n} {'preenchimento' if n == 1 else 'preenchimentos seguidos'}"
                        for s, n in grave["por_sinal"].items())
@@ -96,11 +96,8 @@ with dir_:
         dict(numero=ui.num(p["score"]), rotulo="Score", sub="de 0 a 100", cor=ui.cor_score(p["score"]), ajuda=C.AJUDA["score"]),
         dict(numero=p["maturidade"], rotulo="Maturidade", sub=C.DEFINICAO_MATURIDADE[p["maturidade"]],
              cor=ui.CORES_MATURIDADE[p["maturidade"]].replace(C.COR_VERDE, ui.VERDE_CLARO), ajuda=C.AJUDA["maturidade"]),
-        dict(numero=p["risco"], rotulo="Nível de risco",
-             sub="perguntas de risco anuladas (sem supervisor)" if p["risco"] == C.RISCO_NAO_AVALIADO
-             else f"{p['falhas_criticas']} de 3 perguntas críticas com Não",
-             cor="#bdbdbd" if p["risco"] == C.RISCO_NAO_AVALIADO else ui.VERMELHO_CLARO if p["falhas_criticas"] >= 2
-             else C.COR_AMBAR if p["falhas_criticas"] else ui.VERDE_CLARO,
+        dict(numero=p["risco"], rotulo="Nível de risco", sub=f"{p['falhas_criticas']} de 3 perguntas de risco com falha",
+             cor=ui.VERMELHO_CLARO if p["falhas_criticas"] >= 2 else C.COR_AMBAR if p["falhas_criticas"] else ui.VERDE_CLARO,
              ajuda=C.AJUDA["risco"]),
         dict(numero=p["ciclo"], rotulo="Ciclo de gestão", sub="treinar, verificar e acompanhar", ajuda=C.AJUDA["ciclo"]),
         dict(numero=p["quadrante"], rotulo="Quadrante do treino", sub="treinar x domínio de método", ajuda=C.AJUDA["quadrante"]),
@@ -129,6 +126,9 @@ if len(demandas):
         st.dataframe(pd.DataFrame({"Motivo": demandas["motivo"].str.capitalize(),
                                    "Descrição": demandas["detalhe"].str.capitalize()}),
                      hide_index=True, use_container_width=True)
+
+if str(p.get(C.COL_OBS_GERAL, "") or "").strip():
+    ui.faixa(html.escape(str(p[C.COL_OBS_GERAL]).capitalize()), pin="Observação do coordenador")
 
 # Pontos de melhoria: perguntas com Não, por bloco
 naos = [(bl, q) for bl, b_ in C.BLOCOS.items() for q in b_["perguntas"] if R.e_nao(p[q]) and not R.anulada(p, q)]

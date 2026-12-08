@@ -26,7 +26,7 @@ st.markdown(f"""
 .fx-dia .data {{ color:#9a9a9a; font-size:12px; }}
 .fx-dia .tipo {{ display:inline-block; color:#fff; font-size:11px; font-weight:800; letter-spacing:.6px; padding:2px 8px;
                 border-radius:4px; margin:8px 0 6px 0; text-transform:uppercase; }}
-.fx-dia .loja {{ color:#e8e8e8; font-size:13.5px; font-weight:600; margin-bottom:6px; }}
+.fx-dia .loja {{ color:#e8e8e8; font-size:13.5px; font-weight:600; margin:8px 0 4px 0; }}
 .fx-dia .mot {{ display:inline-block; background:#2A2828; border:1px solid #4a4545; color:#d6d6d6; font-size:11px;
                border-radius:10px; padding:1px 8px; margin:0 4px 4px 0; }}
 .fx-dia .txt {{ color:#bdbdbd; font-size:12.5px; margin-top:6px; white-space:pre-wrap; }}
@@ -97,22 +97,23 @@ if versoes > 1 and len(just):
 
 chk_dia = set(zip(val["COD_LOJAS"], val["timestamp"].dt.normalize()))
 cartoes = []
-for _, r in dias.iterrows():
-    tipo = r["TIPO"]
+for data, do_dia in dias.groupby("data", sort=True):           # um cartão por dia, com todas as lojas dele
+    tipo = do_dia["TIPO"].iloc[0]
     cor = RT.COR_TIPO.get(tipo, C.COR_CINZA)
-    partes = [f'<div class="cab"><span class="nome">{RT.DIAS[r["data"].weekday()] if r["data"].weekday() < 5 else ""}</span>'
-              f'<span class="data">{r["data"]:%d/%m}</span></div>',
+    partes = [f'<div class="cab"><span class="nome">{RT.DIAS[data.weekday()] if data.weekday() < 5 else ""}</span>'
+              f'<span class="data">{data:%d/%m}</span></div>',
               f'<span class="tipo" style="background:{cor}">{html.escape(RT.NOME_TIPO.get(tipo, tipo.title()))}</span>']
-    if r["LOJA"]:
-        partes.append(f'<div class="loja">{html.escape(r["LOJA"])}</div>')
-    for m in RT.motivos(r["MOTIVOS"]):
-        partes.append(f'<span class="mot">{html.escape(m.capitalize())}</span>')
-    if r["OBJETIVO"]:
-        partes.append(f'<div class="txt"><b>Objetivo:</b> {html.escape(r["OBJETIVO"].capitalize())}</div>')
-    if r["OBS"]:
-        partes.append(f'<div class="txt"><b>Obs.:</b> {html.escape(r["OBS"].capitalize())}</div>')
-    if tipo in RT.TIPOS_PRESENCA and (r["COD_LOJA"], r["data"]) in chk_dia:
-        partes.append('<div class="chk">Checklist enviado neste dia</div>')
+    for _, r in do_dia.iterrows():
+        if r["LOJA"]:
+            partes.append(f'<div class="loja">{html.escape(r["LOJA"])}</div>')
+        for m in RT.motivos(r["MOTIVOS"]):
+            partes.append(f'<span class="mot">{html.escape(m.capitalize())}</span>')
+        if r["OBJETIVO"]:
+            partes.append(f'<div class="txt"><b>Detalhes:</b> {html.escape(r["OBJETIVO"].capitalize())}</div>')
+        if r["OBS"]:
+            partes.append(f'<div class="txt"><b>Obs.:</b> {html.escape(r["OBS"].capitalize())}</div>')
+        if r["TIPO"] in RT.TIPOS_PRESENCA and (r["COD_LOJA"], r["data"]) in chk_dia:
+            partes.append('<div class="chk">Checklist enviado neste dia</div>')
     cartoes.append(f'<div class="fx-dia">{"".join(partes)}</div>')
 st.markdown(f'<div class="fx-semana">{"".join(cartoes)}</div>', unsafe_allow_html=True)
 
@@ -121,9 +122,10 @@ mes = rot_v[(rot_v["COORDENADOR"] == coord) & (rot_v["competencia"] == ctx.comp)
 if len(mes):
     vis = RT.presencas(mes)
     ui.cards([
-        dict(numero=int((mes["TIPO"] == "VISITA").sum()), rotulo="Dias de visita no mês", sub="no roteiro vigente",
-             cor=ui.VERDE_CLARO),
-        dict(numero=int((mes["TIPO"] == "BASE").sum()), rotulo="Dias na base", sub="no roteiro vigente", cor=C.COR_AZUL),
+        dict(numero=mes.loc[mes["TIPO"] == "VISITA", "data"].nunique(), rotulo="Dias de visita no mês",
+             sub="no roteiro em vigor", cor=ui.VERDE_CLARO),
+        dict(numero=mes.loc[mes["TIPO"] == "BASE", "data"].nunique(), rotulo="Dias na base", sub="no roteiro em vigor",
+             cor=C.COR_AZUL),
         dict(numero=vis["COD_LOJA"].nunique(), rotulo="Lojas diferentes no mês", 
              sub=f"de {int((h['coordenador_mes'] == coord).sum())} na carteira", cor="#ffffff"),
     ], minimo=180)

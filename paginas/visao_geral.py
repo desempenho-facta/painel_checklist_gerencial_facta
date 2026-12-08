@@ -1,6 +1,9 @@
+import html
+
 import streamlit as st
 
 from core import config as C
+from core import dados
 from core import regras as R
 from core import ui
 from core.contexto import rankings
@@ -59,8 +62,8 @@ if ctx.nivel in ("coordenador", "regional"):
 esp = h[h["supervisao_especial"]]
 if len(esp):
     texto = (f"<b>{len(esp)} {'loja' if len(esp) == 1 else 'lojas'} sem supervisor neste mês.</b> Elas contam na "
-             "cobertura e no score, mas as perguntas que dependem do supervisor não valem: o score usa só as demais, "
-             "na mesma escala de 0 a 100, e o risco fica Não avaliado.")
+             "cobertura e no score, mas as perguntas que dependem do supervisor não valem no score: ele usa só as "
+             "demais, na mesma escala de 0 a 100. O nível de risco é avaliado normalmente.")
     if len(esp) <= 12:
         nomes = ", ".join(f"{l.split(' - ')[1].replace('LOJA ', '').title() if ' - ' in l else l} ({s})"
                           for l, s in zip(esp["LOJA"], esp["tipo_especial"]))
@@ -69,6 +72,14 @@ if len(esp):
         por_tipo = esp["tipo_especial"].value_counts()
         texto += " " + "; ".join(f"{t}: {n}" for t, n in por_tipo.items()) + ". A lista está na tela Lojas."
     ui.destaque(texto)
+
+# Lojas cadastradas ainda sem coordenador ou regional: fora de tudo, só o aviso para a Monitoria
+sd = dados.carregar()["lojas_sem_dono"]
+if ctx.perfil == "monitoria" and ctx.nivel == "rede" and len(sd):
+    nomes = ", ".join(html.escape(l.title()) for l in sd["LOJA"])
+    ui.destaque(f"<b>{len(sd)} {'loja cadastrada' if len(sd) == 1 else 'lojas cadastradas'} ainda sem coordenador "
+                f"ou regional</b> ficam fora do formulário, da carteira e do ranking até o cadastro definir quem "
+                f"cuida delas: {nomes}.")
 
 g1, g2 = st.columns(2)
 with g1:

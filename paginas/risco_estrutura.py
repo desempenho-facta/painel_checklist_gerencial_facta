@@ -20,12 +20,11 @@ if pre.empty:
 
 st.markdown("#### Onde o dinheiro está escapando")
 st.caption("Nível de risco: quantas falhas a loja teve em Q31 (inadimplência), Q24 (pendências) e Q32 (portabilidade). "
-           "Falha é Não, Nunca ou Às vezes. Loja sem supervisor fica como Não avaliado, porque as três perguntas são do "
-           "supervisor.")
+           "Falha é Nunca, Às vezes ou Não. Vale também para a loja sem supervisor.")
 cont = pre["risco"].value_counts().reindex(list(ui.CORES_RISCO)).fillna(0).astype(int)
 ui.cards([dict(numero=int(cont[n]), rotulo=n, sub=f"{ui.pct(cont[n] / len(pre), 0)} das lojas",
                cor=ui.VERDE_CLARO if n == "Sem risco" else cor, ajuda=C.AJUDA["risco"])
-          for n, cor in ui.CORES_RISCO.items() if n != C.RISCO_NAO_AVALIADO or cont[n]], minimo=160)
+          for n, cor in ui.CORES_RISCO.items()], minimo=160)
 
 risco = pre[pre["falhas_criticas"] > 0].copy()
 for q, tema in C.PERGUNTAS_RISCO.items():
@@ -38,6 +37,8 @@ else:
     tab = risco[["LOJA", "coordenador_mes", "risco"] + [t.capitalize() for t in C.PERGUNTAS_RISCO.values()]]
     tab = tab.rename(columns={"LOJA": "Loja", "coordenador_mes": "Coordenador", "risco": "Risco"})
     tab["Coordenador"] = tab["Coordenador"].str.title()
+    if ctx.nivel == "coordenador":
+        tab = tab.drop(columns="Coordenador")
     st.dataframe(ui.estilo_tabela(tab, {"Risco": ui.CORES_RISCO,
                                         **{t.capitalize(): {r: C.COR_VERMELHO for r in C.RESPOSTAS_NAO}
                                            for t in C.PERGUNTAS_RISCO.values()}}),
@@ -98,6 +99,8 @@ def tabela_com_atuacao(tab: pd.DataFrame, chaves: pd.Series, extras: pd.DataFram
     """Mostra a tabela com as colunas de atuação. Na monitoria, elas são editáveis e gravam na planilha."""
     atu = _colunas_atuacao(chaves)
     tab = tab.reset_index(drop=True)
+    if ctx.nivel == "coordenador":          # na visão do coordenador a coluna só repetiria o próprio nome
+        tab = tab.drop(columns="Coordenador", errors="ignore")
     # Atuado e Status logo depois da loja, para ficarem à vista; observação e histórico no fim
     tab = pd.concat([tab[["Loja"]], atu[["Atuado", "Status"]], tab.drop(columns="Loja"),
                      atu[["Observação", "Última atuação"]]], axis=1)
