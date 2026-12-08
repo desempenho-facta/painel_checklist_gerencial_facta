@@ -46,9 +46,10 @@ Principais pontos:
 5. Caso grave: preenchimento com Risco crítico, Reativa, Sem treino e sem domínio (antes Quadrante crítico),
    Treino ineficaz ou Ciclo frágil. A explicação de cada sinal fica em EXPLICA_SINAIS.
    O tempo conta os preenchimentos seguidos com sinal; mês sem preenchimento não zera.
-6. Roteiro de visitas (core/roteiro.py, aba Roteiro): vale a versão mais recente de cada semana. Meta de 2 dias
-   na loja por mês nas lojas de fácil acesso e 1 nas distantes (mais de 200 km em linha reta da base do
-   coordenador). Dia de BASE na loja conta como presença. O roteiro é indicado, não obrigatório.
+6. Roteiro de visitas (core/roteiro.py, aba Roteiro): vale a versão mais recente de cada semana. Meta de pelo
+   menos 1 dia na loja por mês (desde 08/12/2026), contando só os dias que já passaram; os dias à frente aparecem
+   como planejados. Cada dia conta no seu mês (a semana de 30/11 a 04/12 é esperada nos dois meses). Dia de BASE
+   na loja conta como presença. O roteiro é indicado, não obrigatório.
    Semana em que o coordenador fica 3 dias úteis ou mais de licença maternidade, afastado ou de férias
    (datas da aba de lojas, que vêm do banco pela Hierarquia diária) não é cobrada na adesão.
 7. Maturidade pelo score: Reativa até 40, Em desenvolvimento acima de 40 até 80 e Madura acima de 80 (era acima de 70 até 01/12/2026).
@@ -86,7 +87,7 @@ streamlit run app_monitoria.py
 pytest
 ```
 
-São 61 testes cobrindo pesos, score, maturidade (cortes 40 e 80), SLA dos chamados, risco, estrutura, último preenchimento, loja sem supervisor
+São 64 testes cobrindo pesos, score, maturidade (cortes 40 e 80), SLA dos chamados, risco, estrutura, último preenchimento, loja sem supervisor
 (inclusive coordenador como supervisor e as perguntas anuladas), coordenador e regional do mês, ranking, casos graves, ausências e as regras do roteiro de visitas (inclusive licenças e afastamentos).
 
 ## Publicar
