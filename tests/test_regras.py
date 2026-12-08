@@ -165,7 +165,8 @@ def test_loja_sem_supervisor_anula_as_perguntas_do_supervisor():
     assert r.loc[0, "score"] == pytest.approx(100)
     assert r.loc[0, "perguntas_anuladas"] == len(sup)
     assert r.loc[0, "teto_pontos"] == pytest.approx(100 - sum(C.PONTO_POR_SIM[q] for q in sup))
-    assert r.loc[0, "risco"] == C.RISCO_NAO_AVALIADO and r.loc[0, "falhas_criticas"] == 0
+    # O risco continua avaliado pelas respostas de Q24, Q31 e Q32 (fora só do score)
+    assert r.loc[0, "risco"] == "Risco crítico" and r.loc[0, "falhas_criticas"] == 3
     # A mesma resposta numa loja com supervisor perde os pontos e tem risco crítico
     assert r.loc[1, "score"] == pytest.approx(100 - sum(C.PONTO_POR_SIM[q] for q in sup))
     assert r.loc[1, "risco"] == "Risco crítico"
@@ -475,3 +476,13 @@ def test_sla_conta_depois_da_espera_pela_analise():
     assert C.DIAS_ESPERA_ANALISE == 2
     assert situacao("2026-11-08") == "Dentro do prazo"  # 12 dias
     assert situacao("2026-11-07") == "Fora do prazo"    # 13 dias
+
+
+def test_loja_sem_dono_fica_fora_da_carteira():
+    _, v, l = preparar([resposta("2026-08-05 10:00:00", "1")],
+                       [loja("1"), loja("2", coord="SEM COORDENACAO", reg="SEM REGIONAL"),
+                        loja("3", coord="COORD B", reg="SEM REGIÃO")])
+    assert list(l["COD_LOJAS"]) == ["1"]
+    h = R.hierarquia_do_mes(v, l, pd.Timestamp("2026-08-01"))
+    assert set(h["regional_mes"]) == {"REG 1"}
+    assert R.sem_dono(pd.DataFrame([loja("9", coord="SEM COORDENACAO")])).all()

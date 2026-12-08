@@ -143,3 +143,14 @@ def test_roteiro_vazio_nao_quebra():
     cart = pd.DataFrame({"COD_LOJAS": ["1"], "coordenador_mes": ["ANA"]})
     cb = RT.cobertura(cart, rot, pd.DataFrame(), pd.Timestamp("2026-10-01"), pd.Timestamp("2026-10-20"))
     assert cb.loc[0, "situacao_meta"] == "Sem visita no mês"
+
+
+def test_varias_lojas_no_mesmo_dia():
+    linhas = _semana("ANA", "2026-10-19", "2026-10-16 10:00:00", ["VISITA"] * 5, ["1", "2", "3", "4", "5"])
+    extra = dict(linhas[0]); extra.update(LOJA="6 - LOJA 6", COD_LOJA="6")       # segunda com duas lojas
+    rot = RT.preparar_roteiro(pd.DataFrame(linhas + [extra]))
+    v = RT.vigentes(rot)
+    assert len(v) == 6 and set(v.loc[v["data"] == pd.Timestamp("2026-10-19"), "COD_LOJA"]) == {"1", "6"}
+    uso = RT.uso_do_tempo(rot).set_index("COORDENADOR")
+    assert uso.loc["ANA", "VISITA"] == 5                                                # dias, não lojas
+    assert RT.envios_semana(rot).iloc[0]["versoes"] == 1
