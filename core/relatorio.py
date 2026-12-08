@@ -115,7 +115,7 @@ def gerar_pdf(loja: str, p: pd.Series, historico: pd.DataFrame, grave: pd.Series
     if p["supervisao_especial"]:
         avisos.append(f"<b>{C.ROTULO_SEM_SUPERVISOR}{'' if p['tipo_especial'].upper() == 'LOJA SEM SUPERVISOR' else ' (' + esc(p['tipo_especial']) + ')'}.</b> As {p['perguntas_anuladas']} perguntas "
                       "que dependem do supervisor não valem neste mês. O score é o aproveitamento nas perguntas que "
-                      "valem, na escala de 0 a 100, e o risco fica Não avaliado.")
+                      "valem, na escala de 0 a 100. O nível de risco é avaliado normalmente.")
     if grave is not None:
         partes = ", ".join(f"{s} há {n} {'preenchimento' if n == 1 else 'preenchimentos seguidos'}"
                            for s, n in grave["por_sinal"].items())
@@ -125,6 +125,10 @@ def gerar_pdf(loja: str, p: pd.Series, historico: pd.DataFrame, grave: pd.Series
     for a in avisos:
         h += [Spacer(1, 4), Paragraph(a, ParagraphStyle("av", parent=TEXTO, backColor=colors.HexColor("#fff1e8"),
                                                           borderPadding=5, leftIndent=2))]
+
+    obs = str(p.get(C.COL_OBS_GERAL, "") or "").strip()
+    if obs:
+        h += [Spacer(1, 4), Paragraph(f"<b>Observação do coordenador:</b> {esc(obs.capitalize())}", TEXTO)]
 
     h.append(Paragraph("Aproveitamento por bloco", SECAO))
     h.append(_barras_blocos(p, rede_blocos))

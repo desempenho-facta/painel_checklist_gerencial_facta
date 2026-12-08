@@ -99,7 +99,7 @@ def preparar_respostas(respostas: pd.DataFrame) -> pd.DataFrame:
             df[q] = ""
         df[q] = df[q].fillna("").astype(str).str.strip()
 
-    for col in C.COLUNAS_Q36:          # colunas novas: preenchimentos antigos ficam em branco
+    for col in C.COLUNAS_Q36 + C.COLUNAS_EXTRAS:    # colunas novas: preenchimentos antigos ficam em branco
         if col not in df.columns:
             df[col] = ""
         df[col] = df[col].fillna("").astype(str).str.strip()
@@ -153,8 +153,10 @@ def preparar_respostas(respostas: pd.DataFrame) -> pd.DataFrame:
     df["quadrante"] = np.select(
         [t & d, t & ~d, ~t & d], ["Treina e domina", "Treino ineficaz", "Talento natural"], default="Sem treino e sem domínio")
 
-    df["falhas_criticas"] = nao[list(C.PERGUNTAS_RISCO)].sum(axis=1).astype(int)
-    df["risco"] = df["falhas_criticas"].map(C.NIVEIS_RISCO).where(~df["supervisao_especial"], C.RISCO_NAO_AVALIADO)
+    # Risco: as três perguntas contam sempre como foram respondidas, inclusive na loja sem supervisor
+    # (decisão de 07/12/2026: lá elas ficam fora só do score).
+    df["falhas_criticas"] = df[list(C.PERGUNTAS_RISCO)].isin(C.RESPOSTAS_NAO).sum(axis=1).astype(int)
+    df["risco"] = df["falhas_criticas"].map(C.NIVEIS_RISCO)
 
     df["estrutura"] = df[C.PERGUNTA_ESTRUTURA].map(C.ESTRUTURA_DA_RESPOSTA).fillna("")
     df["avaliar_forca"] = np.where(df["pct_Avaliar"] >= C.LIMIAR_BLOCO, "Avalia bem", "Avalia pouco")
@@ -324,8 +326,20 @@ def demandas_sem_chamado(val: pd.DataFrame) -> pd.DataFrame:
 _DATAS_AUSENCIA = [f"{t}_{p}_{n}" for n in ("COORD", "REG") for t in ("FERIAS", "AFAST", "MATERN") for p in ("INI", "RET")]
 
 
-def preparar_lojas(lojas: pd.DataFrame) -> pd.DataFrame:
+def sem_dono(lojas: pd.DataFrame) -> pd.Series:
+    """Lojas ainda sem coordenador ou regional no cadastro (SEM COORDENACAO / SEM REGIONAL)."""
+    marca = pd.Series(False, index=lojas.index)
+    for col in ("COORDENADOR", "REGIONAL"):
+        if col in lojas.columns:
+            marca |= chave_texto(lojas[col]).str.startswith(C.PREFIXOS_SEM_DONO)
+    return marca
+
+
+def preparar_lojas(lojas: pd.DataFrame, sem_dono_fora: bool = True) -> pd.DataFrame:
+    """Normaliza a aba de lojas. As lojas ainda sem dono ficam de fora (ver lojas_sem_dono)."""
     df = lojas.copy()
+    if sem_dono_fora and len(df):
+        df = df[~sem_dono(df)]
     df["COD_LOJAS"] = df["COD_LOJAS"].fillna("").astype(str).str.strip()
     df = df[df["COD_LOJAS"] != ""].drop_duplicates("COD_LOJAS", keep="last")
     for col in ("REGIONAL", "COORDENADOR", "LOJA", "STATUS_COORDENADOR", "STATUS_REGIONAL"):

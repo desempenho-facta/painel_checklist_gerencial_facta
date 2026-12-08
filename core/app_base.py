@@ -37,10 +37,10 @@ def paginas_do_perfil(perfil: str) -> dict:
         _p("casos_graves", "Casos graves", "crisis_alert"),
     ]
     roteiro = [
-        _p("roteiro_adesao", "Adesão ao roteiro", "event_note"),
-        _p("roteiro_cobertura", "Cobertura de visitas", "where_to_vote"),
+        _p("roteiro_adesao", "Roteiros enviados", "event_note"),
+        _p("roteiro_cobertura", "Visitas às lojas", "where_to_vote"),
         _p("roteiro_agenda", "Agenda da semana", "calendar_month"),
-        _p("roteiro_realizado", "Planejado x realizado", "rule"),
+        _p("roteiro_realizado", "Checklist no dia da visita", "rule"),
     ]
     rede = [_p("ranking", "Ranking", "leaderboard")]
     if perfil in ("monitoria", "regional"):
@@ -70,7 +70,7 @@ def rodar(perfil: str):
     st.set_page_config(page_title=f"Checklist Gerencial · {PERFIS[perfil]['titulo']}", page_icon=ui.caminho_icone(),
                        layout="wide", initial_sidebar_state="collapsed")
     ui.aplicar_estilo()
-    st.logo(ui.caminho_icone(), size="large")
+    st.logo(ui.caminho_logo(), icon_image=ui.caminho_icone(), size="large")
     pg = st.navigation(paginas_do_perfil(perfil), position="top")
     cabecalho = st.container()
     ctx = filtros(perfil)

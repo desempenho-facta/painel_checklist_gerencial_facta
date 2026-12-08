@@ -27,20 +27,27 @@ def caminho_icone() -> str:
     return str(PASTA_ASSETS / "facta_icone.png")
 
 
+def caminho_logo() -> str:
+    return str(PASTA_ASSETS / "facta_logo.png")
+
+
 CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,700;1,900&display=swap');
 html, body, .stMarkdown, .stMarkdown *, button p, input, textarea, label p {{ font-family: 'Roboto', sans-serif; }}
 [data-testid="stIconMaterial"], .material-symbols-rounded {{ font-family: 'Material Symbols Rounded' !important; }}
-.block-container {{ padding-top: 4.2rem; padding-bottom: 2.5rem; max-width: 1440px; }}
+.block-container {{ padding-top: 5.2rem; padding-bottom: 2.5rem; max-width: 1440px; }}
 
-/* Cabeçalho */
-.fx-topo {{ background:{C.COR_NAVY}; border-radius:12px; padding:12px 22px; margin-bottom:12px; position:relative;
-           display:flex; align-items:center; justify-content:space-between; min-height:64px; gap:12px; }}
-.fx-topo img {{ height:34px; }}
-.fx-titulo {{ position:absolute; left:50%; transform:translateX(-50%); font-size:22px; font-weight:900;
-             font-style:italic; color:#fff; letter-spacing:.6px; text-transform:uppercase; white-space:nowrap; }}
-.fx-sub {{ font-size:13px; color:#cfd8e3; text-align:right; max-width:34%; }}
+/* Cabeçalho: a barra de cima do Streamlit vira a faixa azul da Facta, com o menu, o título e a visão */
+[data-testid="stHeader"] {{ background:{C.COR_NAVY} !important; height:4rem; }}
+[data-testid="stHeader"] a, [data-testid="stHeader"] span, [data-testid="stHeader"] button {{ color:#fff; }}
+[data-testid="stHeader"] img {{ max-height:30px; }}
+.fx-topo {{ position:fixed; top:0; left:50%; transform:translateX(-50%); z-index:999991; height:4rem;
+           display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;
+           max-width:38vw; text-align:center; }}
+.fx-titulo {{ font-size:20px; font-weight:900; font-style:italic; color:#fff; letter-spacing:.6px;
+             text-transform:uppercase; white-space:nowrap; line-height:1.15; }}
+.fx-sub {{ font-size:12px; color:#cfd8e3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:38vw; }}
 
 /* Cartões em grade: altura igual na linha, quebram no celular */
 .fx-grade {{ display:grid; gap:12px; margin:4px 0 14px 0;
@@ -84,10 +91,10 @@ html, body, .stMarkdown, .stMarkdown *, button p, input, textarea, label p {{ fo
 [data-testid="stTopNavLinkContainer"] a span, [data-testid="stNavSectionHeader"] {{ font-weight:500; }}
 
 @media (max-width: 760px) {{
-  .block-container {{ padding-left: .8rem; padding-right: .8rem; padding-top: 3.6rem; }}
-  .fx-topo {{ flex-direction:column; align-items:flex-start; padding:12px 14px; }}
-  .fx-titulo {{ position:static; transform:none; font-size:18px; white-space:normal; }}
-  .fx-sub {{ text-align:left; max-width:100%; }}
+  .block-container {{ padding-left: .8rem; padding-right: .8rem; padding-top: 4.8rem; }}
+  .fx-topo {{ max-width:60vw; }}
+  .fx-titulo {{ font-size:15px; }}
+  .fx-sub {{ max-width:60vw; font-size:11px; }}
   .fx-card .num {{ font-size:24px; }}
   .fx-grade {{ --min: 140px; }}
 }}
@@ -100,10 +107,10 @@ def aplicar_estilo():
 
 
 def topo(titulo: str, sub: str = ""):
-    """Cabeçalho com a logo da Facta, o título centralizado e a visão à direita."""
+    """Título da tela e visão, centralizados na barra azul do topo (a logo fica no canto, pelo st.logo)."""
     st.markdown(
-        f'<div class="fx-topo"><img src="data:image/png;base64,{_b64("facta_logo.png")}" alt="Facta">'
-        f'<div class="fx-titulo">{html.escape(titulo)}</div><div class="fx-sub">{html.escape(sub)}</div></div>',
+        f'<div class="fx-topo"><div class="fx-titulo">{html.escape(titulo)}</div>'
+        f'<div class="fx-sub">{html.escape(sub)}</div></div>',
         unsafe_allow_html=True)
 
 
@@ -164,8 +171,7 @@ def cor_score(x) -> str:
 
 
 CORES_STATUS = {"Preencheu": C.COR_VERDE, "Não preencheu": C.COR_VERMELHO, "Loja nova": C.COR_AZUL, "Nunca preencheu": "#666"}
-CORES_RISCO = {"Sem risco": C.COR_VERDE, "Atenção": C.COR_AMBAR, "Risco alto": "#E07020", "Risco crítico": C.COR_VERMELHO,
-               C.RISCO_NAO_AVALIADO: C.COR_CINZA}
+CORES_RISCO = {"Sem risco": C.COR_VERDE, "Atenção": C.COR_AMBAR, "Risco alto": "#E07020", "Risco crítico": C.COR_VERMELHO}
 CORES_MATURIDADE = {"Madura": C.COR_VERDE, "Em desenvolvimento": C.COR_AMBAR, "Reativa": C.COR_VERMELHO}
 
 
@@ -223,3 +229,9 @@ def barras_h(valores, rotulos, cores, textos=None, altura=260, eixo_pct=False, h
         eixo["tickformat"] = ".0%"
     fig.update_layout(**LAYOUT_GRAFICO, height=altura, xaxis=eixo, yaxis=dict(autorange="reversed"))
     return fig
+
+
+def como_ler(itens: list[str], titulo: str = "Como ler esta tela"):
+    """Caixa recolhível com a explicação da tela em poucas linhas, em linguagem simples."""
+    with st.expander(titulo, icon=":material/help:"):
+        st.markdown("\n".join(f"- {i}" for i in itens))

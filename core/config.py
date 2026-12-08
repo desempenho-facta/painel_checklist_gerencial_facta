@@ -69,6 +69,12 @@ COL_Q36_DETALHES = "Q36_DETALHES"
 COL_Q36_OBS = "Q36_OBS"
 COLUNAS_Q36 = [COL_Q36_MOTIVOS, COL_Q36_CHAMADOS, COL_Q36_ABERTURA, COL_Q36_DETALHES, COL_Q36_OBS]
 
+# Colunas do formulário criadas em 12/2026 (no fim da aba): observação geral do checklist e o motivo,
+# opcional, de não ter capturado a localização.
+COL_OBS_GERAL = "OBSERVACAO_GERAL"
+COL_MOTIVO_SEM_LOCAL = "MOTIVO_SEM_LOCALIZACAO"
+COLUNAS_EXTRAS = [COL_OBS_GERAL, COL_MOTIVO_SEM_LOCAL]
+
 # Coerência entre o motivo e o detalhe: palavras de cada motivo, comparadas sem acento e pelo começo
 # da palavra ("INFILTRA" pega infiltração e infiltrando). Palavras de até 3 letras, e as terminadas em $,
 # valem só inteiras (PORTA$ não pega portabilidade).
@@ -158,14 +164,13 @@ NIVEIS_RISCO = {0: "Sem risco", 1: "Atenção", 2: "Risco alto", 3: "Risco crít
 # ---------------------------------------------------------------------------
 # Loja sem supervisor (no código, "supervisao_especial"): desde 07/12/2026 a loja
 # continua no score, na cobertura e no ranking, mas as perguntas que dependem do
-# supervisor não valem. O score usa o aproveitamento de cada bloco só nas perguntas
-# que valem, com o mesmo peso do bloco: continua de 0 a 100 e a loja não ganha ponto
-# pelas perguntas anuladas. As três perguntas de risco (Q24, Q31, Q32) estão entre as
-# anuladas, então o risco dessas lojas fica "Não avaliado".
+# supervisor não valem no score. O score usa o aproveitamento de cada bloco só nas
+# perguntas que valem, com o mesmo peso do bloco: continua de 0 a 100 e a loja não ganha
+# ponto pelas perguntas anuladas. As três perguntas de risco (Q24, Q31, Q32) ficam fora
+# do score, mas o nível de risco usa as respostas delas normalmente.
 # ---------------------------------------------------------------------------
 ROTULO_SEM_SUPERVISOR = "Loja sem supervisor"
 PERGUNTAS_DO_SUPERVISOR = ["Q8", "Q18", "Q24", "Q26", "Q29", "Q30", "Q31", "Q32", "Q33", "Q34"]
-RISCO_NAO_AVALIADO = "Não avaliado"
 
 # Comparação feita sem acento, em maiúsculas e com espaços normalizados.
 SUPERVISAO_ESPECIAL = {
@@ -203,11 +208,16 @@ EXPLICA_SINAIS = {
                      "(Q24) e saldos de portabilidade (Q32). É dinheiro escapando.",
     "Reativa": "Score até 40 pontos: a loja quase não aplica a rotina de gestão.",
     "Sem treino e sem domínio": "Treina pouco (bloco Treinar abaixo de 60%) e a equipe não domina o método de venda "
-                                "(bloco Domínio de Método abaixo de 60%). Antes se chamava Quadrante crítico.",
+                                "(bloco Domínio de Método abaixo de 60%).",
     "Treino ineficaz": "A loja treina, mas a equipe ainda não domina o método: o treino não está dando resultado.",
     "Ciclo frágil": "Treinar, Verificar e Acompanhar abaixo de 60%: a gestão não fecha o ciclo de ensinar, conferir e "
                     "acompanhar.",
 }
+
+# Loja cadastrada ainda sem coordenador ou regional (o cadastro grava SEM COORDENACAO / SEM REGIONAL).
+# Fica fora da carteira, dos filtros e do ranking até ganhar dono; a Monitoria vê um aviso na Visão geral.
+# Comparação sem acento, em maiúsculas, pelo começo do nome.
+PREFIXOS_SEM_DONO = ("SEM COORDENA", "SEM REGIONAL", "SEM REGIAO")
 
 # ---------------------------------------------------------------------------
 # Nomes de coordenador que aparecem escritos de outro jeito nas respostas
@@ -254,8 +264,7 @@ AJUDA = {
                  "Talento natural: a equipe domina, mas a loja treina pouco. Sem treino e sem domínio: os dois abaixo "
                  "de 60%, a situação mais fraca.",
     "risco": "Conta quantas falhas (Não, Nunca ou Às vezes) a loja teve em Q31 (inadimplência), Q24 (pendências) e Q32 (portabilidade). "
-             "0 Sem risco, 1 Atenção, 2 Risco alto, 3 Risco crítico. Loja sem supervisor: Não avaliado, "
-             "porque as três perguntas são do supervisor.",
+             "0 Sem risco, 1 Atenção, 2 Risco alto, 3 Risco crítico. Vale também para a loja sem supervisor.",
     "estrutura": "Q36. Sem pendências: loja regular. Com chamado aberto: há reparo e o chamado foi registrado. "
                  "Demanda sem chamado: há problema estrutural sem chamado aberto (não conformidade). "
                  "Nos meses antigos, Sim conta como com chamado e Não como sem chamado.",
@@ -275,8 +284,9 @@ AJUDA = {
               "Loja nova: cadastrada há menos de 3 meses e nunca preencheu. Nunca preencheu: as demais.",
     "supervisao_especial": "Loja sem supervisor no mês: sem supervisor, supervisor em licença ou de férias, ou o "
                            "próprio coordenador no papel de supervisor. As 10 perguntas que dependem do supervisor "
-                           "(Q8, Q18, Q24, Q26, Q29 a Q34) não valem. O score usa só as demais, com o mesmo peso de "
-                           "cada bloco, e continua de 0 a 100: a loja não ganha ponto pelas perguntas anuladas. "
+                           "(Q8, Q18, Q24, Q26, Q29 a Q34) não valem no score. O score usa só as demais, com o mesmo "
+                           "peso de cada bloco, e continua de 0 a 100: a loja não ganha ponto pelas perguntas "
+                           "anuladas. O nível de risco usa as respostas de Q24, Q31 e Q32 normalmente. "
                            "A loja segue no score, na cobertura e no ranking.",
     "carteira": "Lojas cadastradas até o último dia do mês selecionado.",
 }

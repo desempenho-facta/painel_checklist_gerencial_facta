@@ -75,7 +75,8 @@ def preparar_roteiro(rot: pd.DataFrame) -> pd.DataFrame:
 
 
 def vigentes(rot: pd.DataFrame) -> pd.DataFrame:
-    return rot[rot["vigente"]].drop_duplicates(["COORDENADOR", "DATA_VISITA"], keep="last")
+    # Desde 12/2026 um dia pode ter várias lojas (uma linha por loja no mesmo dia)
+    return rot[rot["vigente"]].drop_duplicates(["COORDENADOR", "DATA_VISITA", "COD_LOJA"], keep="last")
 
 
 def presencas(v: pd.DataFrame) -> pd.DataFrame:
@@ -210,6 +211,7 @@ def uso_do_tempo(rot_mes: pd.DataFrame) -> pd.DataFrame:
     v = vigentes(rot_mes)
     if v.empty:
         return pd.DataFrame(columns=["COORDENADOR"] + TIPOS)
+    v = v.drop_duplicates(["COORDENADOR", "DATA_VISITA", "TIPO"])      # dias, não lojas
     t = pd.crosstab(v["COORDENADOR"], v["TIPO"]).reindex(columns=TIPOS, fill_value=0)
     return t.reset_index()
 
@@ -393,7 +395,7 @@ def checklists_motivo(rot: pd.DataFrame, val: pd.DataFrame, comp: pd.Timestamp, 
     return m
 
 
-ORDEM_CHECKLIST = ["No dia da visita planejada", "Loja no roteiro, em outro dia", "Roteiro da semana sem essa loja",
+ORDEM_CHECKLIST = ["No dia da visita planejada", "Loja no roteiro, em outro dia", "Loja fora do roteiro da semana",
                    "Sem roteiro na semana"]
 
 

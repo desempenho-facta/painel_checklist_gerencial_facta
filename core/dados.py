@@ -70,8 +70,11 @@ def carregar() -> dict:
         resp, lojas, rot = _ler_planilha()
         origem = "Google Sheets"
     respostas = regras.preparar_respostas(resp)
+    sem_dono = regras.preparar_lojas(lojas, sem_dono_fora=False)
+    sem_dono = sem_dono[regras.sem_dono(sem_dono)]
     lojas = regras.preparar_lojas(lojas)
     return {
+        "lojas_sem_dono": sem_dono,
         "respostas": respostas,
         "validos": regras.validos(respostas),
         "lojas": lojas,
