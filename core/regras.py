@@ -513,7 +513,7 @@ def ranking(hier: pd.DataFrame, nivel: str, lojas: pd.DataFrame) -> pd.DataFrame
 def aviso_mes(rank_coord: pd.DataFrame, comp: pd.Timestamp, hoje: date) -> str:
     if inicio_do_mes(hoje) == pd.Timestamp(comp):
         x = int((rank_coord["preenchidas"] > 0).sum())
-        return f"Mês em andamento · {x} de {len(rank_coord)} coordenadores já preencheram"
+        return f"Mês em andamento · na rede toda, {x} de {len(rank_coord)} coordenadores já preencheram alguma loja"
     return "Mês fechado"
 
 
