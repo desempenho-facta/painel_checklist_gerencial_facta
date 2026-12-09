@@ -14,6 +14,16 @@ rot = d["roteiro"]
 
 inicio_rot = RT.inicio_do_roteiro(rot)
 inicio_txt = RT.data_curta(inicio_rot) if pd.notna(inicio_rot) else "o início"
+# Primeiro dia do roteiro de cada coordenador: muitos começaram a usar o roteiro depois de 29/06,
+# então "sem visita" se mede a partir do primeiro roteiro de quem cuida da loja hoje.
+_v = rot[rot["vigente"]] if len(rot) else rot
+inicio_coord = _v.groupby("COORDENADOR")["data"].min().to_dict() if len(_v) else {}
+
+
+def _sem_visita_txt(coord):
+    d = inicio_coord.get(coord)
+    return f"nenhuma desde o 1º roteiro ({RT.data_curta(d)})" if d is not None and pd.notna(d) \
+        else "coordenador ainda sem roteiro"
 ui.faixa("Mostra <b>se cada loja está recebendo visita do coordenador</b>, pelo roteiro. Use para decidir as "
          "próximas visitas: as lojas há mais tempo sem visita aparecem primeiro na lista do fim.", pin="Para que serve")
 ui.como_ler([
@@ -23,8 +33,8 @@ ui.como_ler([
     "**Feita e planejada:** feita é o dia que já passou; planejada é o dia que ainda vai chegar, neste mês.",
     f"**Mês:** cada dia conta no seu mês. A semana de 30/11 a 04/12, por exemplo, tem o dia 30 em novembro e os "
     "dias 01 a 04 em dezembro.",
-    f"**Dias sem visita:** dias desde a última visita feita até hoje, olhando todo o roteiro desde {inicio_txt}, "
-    "e não só o mês.",
+    "**Dias desde a última visita:** dias desde a última visita feita até hoje, olhando todo o roteiro e não só "
+    "o mês. Quando a loja nunca apareceu no roteiro, a tabela mostra desde quando o coordenador atual manda roteiro.",
     "**Licença, afastamento e férias:** as lojas de quem está fora o mês inteiro não entram nos números.",
 ])
 
@@ -61,7 +71,7 @@ ui.cards([
          cor=C.COR_AMBAR if so_plan else ui.VERDE_CLARO),
     dict(numero=sem, rotulo="Lojas sem visita no mês", sub="nem feita nem planejada até o fim do mês",
          cor=ui.VERMELHO_CLARO if sem else ui.VERDE_CLARO),
-    dict(numero=mais30, rotulo="Lojas há mais de 30 dias sem visita", sub=f"contando todo o roteiro desde {inicio_txt}",
+    dict(numero=mais30, rotulo="Lojas há mais de 30 dias sem visita", sub="ou sem visita desde o 1º roteiro do coordenador",
          cor=ui.VERMELHO_CLARO if mais30 else ui.VERDE_CLARO),
     dict(numero=len(alerta), rotulo="Lojas com problema e sem visita no mês", sub="risco alto ou crítico, ou maturidade Reativa",
          cor=ui.VERMELHO_CLARO if len(alerta) else ui.VERDE_CLARO,
@@ -77,7 +87,7 @@ if fora_mes:
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Há quanto tempo cada loja não recebe visita", f"última visita feita, em todo o roteiro desde {inicio_txt}")
+    ui.secao("Há quanto tempo cada loja não recebe visita", "última visita feita, olhando todo o roteiro")
     faixa = base["dias_sem_visita"].map(RT.faixa_sem_visita)
     cont = [int((faixa == f).sum()) for f in RT.ORDEM_SEM_VISITA]
     cores = [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", ui.VERMELHO_CLARO, "#8B1A1A"]
@@ -121,8 +131,8 @@ if filtro_meta:
 tab = pd.DataFrame({
     "Loja": t["LOJA"],
     "Coordenador": t["coordenador_mes"].str.title(),
-    "Dias desde a última visita": t["dias_sem_visita"].map(
-        lambda x: f"sem visita desde {inicio_txt}" if pd.isna(x) else str(int(x))),
+    "Dias desde a última visita": [_sem_visita_txt(c) if pd.isna(x) else str(int(x))
+                                   for x, c in zip(t["dias_sem_visita"], t["coordenador_mes"])],
     "Última visita": t["ultima_visita"].map(RT.data_curta),
     "Próxima visita marcada": t["proxima_visita"].map(RT.data_curta),
     "Visitas feitas no mês": t["visitas_feitas"],
@@ -140,8 +150,8 @@ st.dataframe(ui.estilo_tabela(tab, {"Situação no mês": {RT.ORDEM_META[0]: C.C
              column_config={
                  "Loja": st.column_config.TextColumn(width=280, pinned=True),
                  "Coordenador": st.column_config.TextColumn(width=240),
-                 "Dias desde a última visita": st.column_config.TextColumn(width=170,
-                     help=f"Dias desde o último dia de visita ou base que já passou, em todo o roteiro desde {inicio_txt}, "
+                 "Dias desde a última visita": st.column_config.TextColumn(width=260,
+                     help="Dias desde o último dia de visita ou base que já passou, em todo o roteiro, "
                           "de qualquer coordenador."),
                  "Visitas feitas no mês": st.column_config.NumberColumn(
                      help="Dias de visita ou base na loja neste mês que já passaram. A meta é pelo menos 1."),
