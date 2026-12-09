@@ -160,7 +160,7 @@ st.dataframe(ui.estilo_tabela(tab, {"Situação hoje": {v: C.COR_AZUL for v in t
              column_config={"Coordenador": st.column_config.TextColumn(width=260, pinned=True),
                             "Regional": st.column_config.TextColumn(width=220),
                             "Situação hoje": st.column_config.TextColumn(width=200, help="Se a pessoa está ativa, de "
-                                "férias, afastada ou de licença hoje, pelas datas do banco (aba de lojas)."),
+                                "férias, afastada ou de licença hoje, pelas datas do banco, atualizadas todo dia às 7h."),
                             "Semanas enviadas": st.column_config.TextColumn(width=150, help="Semanas do mês com "
                                 "roteiro enviado, das semanas esperadas. Semanas de licença, afastamento ou férias ficam fora."),
                             "Cada semana": st.column_config.TextColumn(width=300, help="Cada semana do mês pela "

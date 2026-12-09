@@ -11,7 +11,7 @@ d = dados.carregar()
 lojas = d["lojas"]
 aus = R.ausencias(lojas, ctx.hoje.date())
 
-ui.faixa(f"Situação de hoje, <b>{ctx.hoje:%d/%m/%Y}</b>, pelas datas de início e retorno da aba de lojas.", pin="Hoje")
+ui.faixa(f"Situação de hoje, <b>{ctx.hoje:%d/%m/%Y}</b>, pelas datas de férias, afastamento e licença do banco (atualizadas todo dia às 7h). Ausente é quem está fora hoje.", pin="Hoje")
 
 if ctx.nivel == "regional":
     aus = aus[aus["regional"] == ctx.nome]
@@ -35,9 +35,9 @@ ui.cards([
          cor=ui.VERMELHO_CLARO if n_vagas else ui.VERDE_CLARO),
     dict(numero=len(fora(reg)), rotulo="Regionais ausentes", sub=f"de {len(reg)} regionais",
          cor=C.COR_AMBAR if len(fora(reg)) else ui.VERDE_CLARO),
-    dict(numero=n_sem, rotulo="Lojas descobertas", sub="sem coordenador ou regional",
+    dict(numero=n_sem, rotulo="Lojas com alguém fora", sub="coordenador ou regional ausente hoje",
          cor=C.COR_AMBAR if n_sem else ui.VERDE_CLARO),
-    dict(numero=n_dois, rotulo="Lojas sem os dois", sub="coordenador e regional fora",
+    dict(numero=n_dois, rotulo="Lojas sem ninguém", sub="coordenador e regional ausentes hoje",
          cor=ui.VERMELHO_CLARO if n_dois else ui.VERDE_CLARO),
 ], minimo=170)
 
@@ -63,4 +63,4 @@ st.markdown("**Coordenadores**")
 tabela(coord)
 st.markdown("**Regionais**")
 tabela(reg)
-st.caption("Status DEMITIDO na aba de lojas aparece como vaga aberta.")
+st.caption("Vaga aberta: o coordenador aparece como desligado (DEMITIDO) no banco e a loja ainda não tem outro.")
