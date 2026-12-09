@@ -326,6 +326,12 @@ def cobertura(carteira: pd.DataFrame, rot: pd.DataFrame, resp: pd.DataFrame, com
     df["ultima_visita"] = pd.to_datetime(cod.map(ultima.to_dict()))
     df["proxima_visita"] = pd.to_datetime(cod.map(proxima.to_dict()))
     df["dias_sem_visita"] = (hoje - df["ultima_visita"]).dt.days
+    # datas do mês, para conferir de onde vem cada número
+    _fmt = lambda g: ", ".join(f"{d:%d/%m}" for d in sorted(set(g)))
+    datas_f = no_mes[no_mes["data"] <= hoje].groupby("COD_LOJA")["data"].agg(_fmt)
+    datas_p = no_mes[no_mes["data"] > hoje].groupby("COD_LOJA")["data"].agg(_fmt)
+    df["datas_feitas"] = cod.map(datas_f.to_dict()).fillna("")
+    df["datas_planejadas"] = cod.map(datas_p.to_dict()).fillna("")
     df["situacao_meta"] = np.select(
         [df["visitas_feitas"] >= df["meta_visitas"], df["visitas_planejadas"] > 0],
         ORDEM_META[:2], default=ORDEM_META[2])
