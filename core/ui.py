@@ -231,6 +231,16 @@ def barras_h(valores, rotulos, cores, textos=None, altura=260, eixo_pct=False, h
     return fig
 
 
+def fonte(itens: list[str]):
+    """Caixa sempre aberta dizendo de onde vêm os números da tela, o período e quem entra na conta."""
+    lis = "".join(f"<li>{i}</li>" for i in itens)
+    st.markdown(
+        f'<div style="background:#232121;border:1px solid #3d3838;border-left:4px solid {C.COR_AZUL};'
+        f'border-radius:10px;padding:10px 14px;margin:4px 0 12px 0;font-size:13.5px;color:#d8d8d8">'
+        f'<div style="font-weight:800;color:#f0f0f0;margin-bottom:4px">De onde vêm os números desta tela</div>'
+        f'<ul style="margin:0;padding-left:18px">{lis}</ul></div>', unsafe_allow_html=True)
+
+
 def como_ler(itens: list[str], titulo: str = "Como ler esta tela"):
     """Caixa recolhível com a explicação da tela em poucas linhas, em linguagem simples."""
     with st.expander(titulo, icon=":material/help:"):
