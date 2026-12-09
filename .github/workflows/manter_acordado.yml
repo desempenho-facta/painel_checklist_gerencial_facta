@@ -1,0 +1,90 @@
+name: Manter os apps acordados
+
+# O Streamlit Community Cloud põe o app para dormir depois de 12 horas sem acesso (tela Zzzz).
+# Um GET simples não adianta: o app só conta como acessado quando um navegador abre a página
+# e conecta. Por isso este workflow abre os quatro apps num Chromium sem tela (Playwright),
+# clica em "Yes, get this app back up!" quando o app está dormindo e espera ele carregar.
+# Roda a cada 3 horas, em minuto quebrado (:17), porque o GitHub atrasa os horários redondos.
+# Pode ser rodado à mão pela aba Actions (Run workflow).
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: manter-acordado
+  cancel-in-progress: true
+
+jobs:
+  acordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar o Playwright e o Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Abrir os apps
+        shell: python
+        run: |
+          import re, sys, time
+          from playwright.sync_api import sync_playwright
+
+          APPS = [
+              "https://check-list-facta.streamlit.app/",
+              "https://checklist-monitoria-facta.streamlit.app/",
+              "https://checklist-regionais-facta.streamlit.app/",
+              "https://checklist-coordenadores-facta.streamlit.app/",
+          ]
+          BOTAO = re.compile(r"get this app back up", re.I)
+
+          def carregou(page):
+              for frame in page.frames:
+                  try:
+                      if frame.locator('[data-testid="stAppViewContainer"]').count():
+                          return True
+                  except Exception:
+                      pass
+              return False
+
+          def abrir(page, url):
+              page.goto(url, wait_until="domcontentloaded", timeout=120_000)
+              acordou = False
+              fim = time.time() + 240
+              while time.time() < fim:
+                  if carregou(page):
+                      page.wait_for_timeout(15_000)  # fica um pouco conectado
+                      return "acordado agora" if acordou else "já estava acordado"
+                  for frame in page.frames:
+                      try:
+                          botao = frame.get_by_role("button", name=BOTAO)
+                          if botao.count():
+                              botao.first.click()
+                              acordou = True
+                      except Exception:
+                          pass
+                  page.wait_for_timeout(5_000)
+              return "NÃO CARREGOU em 4 minutos"
+
+          falhas = 0
+          with sync_playwright() as p:
+              navegador = p.chromium.launch()
+              for url in APPS:
+                  page = navegador.new_page()
+                  try:
+                      estado = abrir(page, url)
+                  except Exception as e:
+                      estado = f"ERRO: {e}"
+                  if estado.startswith(("NÃO", "ERRO")):
+                      falhas += 1
+                  print(f"{url} -> {estado}", flush=True)
+                  page.close()
+              navegador.close()
+          sys.exit(1 if falhas else 0)
