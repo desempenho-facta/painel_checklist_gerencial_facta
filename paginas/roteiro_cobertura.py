@@ -18,6 +18,8 @@ inicio_txt = RT.data_curta(inicio_rot) if pd.notna(inicio_rot) else "o início"
 # então "sem visita" se mede a partir do primeiro roteiro de quem cuida da loja hoje.
 _v = rot[rot["vigente"]] if len(rot) else rot
 inicio_coord = _v.groupby("COORDENADOR")["data"].min().to_dict() if len(_v) else {}
+_hoje = pd.Timestamp(ctx.hoje)
+_hoje = (_hoje.tz_localize(None) if _hoje.tzinfo else _hoje).normalize()
 
 
 def _sem_visita_txt(coord):
@@ -140,7 +142,9 @@ tab = pd.DataFrame({
     "Situação no mês": t["situacao_meta"],
     "Score": t["score"].map(lambda v: "" if pd.isna(v) else ui.num(v)),
     "Risco": t["risco"].fillna(""),
-    "_o": t["dias_sem_visita"].fillna(10_000),
+    # sem visita no roteiro: conta os dias desde o 1º roteiro do coordenador (meio dia a mais, para vir antes no empate)
+    "_o": [x if pd.notna(x) else ((_hoje - inicio_coord[c]).days + 0.5 if c in inicio_coord else 10_000)
+           for x, c in zip(t["dias_sem_visita"], t["coordenador_mes"])],
 }).sort_values("_o", ascending=False).drop(columns="_o")
 
 st.dataframe(ui.estilo_tabela(tab, {"Situação no mês": {RT.ORDEM_META[0]: C.COR_VERDE, RT.ORDEM_META[1]: C.COR_AMBAR,
