@@ -4,6 +4,7 @@ import streamlit as st
 
 from core import config as C
 from core import dados
+from core import regras as RG
 from core import roteiro as RT
 from core import ui
 
@@ -22,6 +23,10 @@ _hoje = pd.Timestamp(ctx.hoje)
 _hoje = (_hoje.tz_localize(None) if _hoje.tzinfo else _hoje).normalize()
 
 
+MES = RG.MESES_PT[ctx.comp.month]
+PERIODO = f"de 01/{ctx.comp:%m} até hoje ({_hoje:%d/%m})" if ctx.eh_mes_corrente else f"de {MES} inteiro"
+
+
 def _sem_visita_txt(coord):
     d = inicio_coord.get(coord)
     return f"nenhuma desde o 1º roteiro ({RT.data_curta(d)})" if d is not None and pd.notna(d) \
@@ -30,8 +35,11 @@ ui.faixa("Mostra <b>se cada loja está recebendo visita do coordenador</b>, pelo
          "próximas visitas: as lojas há mais tempo sem visita aparecem primeiro na lista do fim.", pin="Para que serve")
 ui.como_ler([
     f"**Meta:** pelo menos {RT.META_VISITAS} visita em cada loja no mês.",
-    "**Visita:** dia de visita ou de base na loja, no roteiro enviado. Um dia com duas lojas conta para as duas. "
-    "O painel considera feito o dia do roteiro que já passou; ainda não confere com o checklist.",
+    "**De onde vêm os números:** tudo nesta tela vem do **roteiro** que o coordenador enviou, e não do checklist. "
+    "Visita é um dia de visita ou de base na loja; um dia com duas lojas conta para as duas. O dia do roteiro que já "
+    "passou conta como feito. A loja conta mesmo que outro coordenador tenha ido.",
+    "**Score e Risco da tabela:** vêm do checklist da loja neste mês, os mesmos números das telas Lojas e "
+    "Risco e estrutura. Ficam em branco se a loja ainda não tem checklist no mês.",
     "**Feita e planejada:** feita é o dia que já passou; planejada é o dia que ainda vai chegar, neste mês.",
     f"**Mês:** cada dia conta no seu mês. A semana de 30/11 a 04/12, por exemplo, tem o dia 30 em novembro e os "
     "dias 01 a 04 em dezembro.",
@@ -89,7 +97,7 @@ if fora_mes:
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Há quanto tempo cada loja não recebe visita", "última visita feita, olhando todo o roteiro")
+    ui.secao("Há quanto tempo cada loja não recebe visita", "pelo roteiro, desde a última visita até hoje")
     faixa = base["dias_sem_visita"].map(RT.faixa_sem_visita)
     cont = [int((faixa == f).sum()) for f in RT.ORDEM_SEM_VISITA]
     cores = [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", ui.VERMELHO_CLARO, "#8B1A1A"]
@@ -97,28 +105,46 @@ with c1:
              zip(RT.ORDEM_SEM_VISITA, cont)]
     ui.grafico(ui.barras_h(cont, RT.ORDEM_SEM_VISITA, cores, altura=70 + 44 * 5, hover=hover))
 with c2:
-    ui.secao("Meta do mês: pelo menos 1 visita por loja", "passe o mouse para ver as lojas")
+    ui.secao(f"Meta de {MES}: pelo menos 1 visita por loja", f"pelo roteiro, {PERIODO}")
     cont = [int((base["situacao_meta"] == s).sum()) for s in RT.ORDEM_META]
     hover = [f"<b>{s}: {c} lojas</b><br>" + ui.lista_hover(sorted(base.loc[base["situacao_meta"] == s, "LOJA"]))
              for s, c in zip(RT.ORDEM_META, cont)]
     ui.grafico(ui.barras_h(cont, RT.ORDEM_META, [ui.VERDE_CLARO, C.COR_AMBAR, ui.VERMELHO_CLARO], altura=70 + 44 * 3,
                            hover=hover))
 
+with st.expander("Ver todas as lojas de cada barra dos dois gráficos"):
+    lista = pd.DataFrame({
+        "Há quanto tempo sem visita": faixa,
+        f"Meta de {MES}": base["situacao_meta"],
+        "Loja": base["LOJA"],
+        "Coordenador": base["coordenador_mes"].str.title(),
+        f"Dias de visita em {MES} que já passaram": base["datas_feitas"],
+        "Dias marcados à frente": base["datas_planejadas"],
+    })
+    lista["_o"] = lista["Há quanto tempo sem visita"].map({f: i for i, f in enumerate(RT.ORDEM_SEM_VISITA)})
+    lista = lista.sort_values(["_o", "Loja"]).drop(columns="_o")
+    st.dataframe(lista, hide_index=True, use_container_width=True, height=min(38 * (len(lista) + 1), 520))
+    st.caption("O gráfico mostra no máximo 18 lojas ao passar o mouse; aqui estão todas. Use a seta no título de cada "
+               "coluna para ordenar.")
+
 # Concentração
 top = base[base["visitas_mes"] > 0].sort_values(["visitas_mes", "visitas_feitas"], ascending=False).head(10)
 if len(top):
-    ui.secao("Lojas com mais dias no roteiro do mês", "feitos e planejados; dias de base entram aqui")
+    ui.secao(f"Lojas com mais dias no roteiro de {MES}", "o número é a quantidade de dias com a loja no roteiro")
     fig = go.Figure()
-    fig.add_bar(y=top["LOJA"], x=top["visitas_feitas"], name="Já feitos", orientation="h", marker_color=C.COR_AZUL,
-                customdata=top["dias_base_mes"],
-                hovertemplate="%{y}<br>Já feitos: %{x}<br>Dias de base no mês: %{customdata}<extra></extra>")
-    fig.add_bar(y=top["LOJA"], x=top["visitas_planejadas"], name="Planejados", orientation="h",
-                marker_color="#7FB3DD", hovertemplate="%{y}<br>Planejados: %{x}<extra></extra>")
-    fig.update_layout(**{**ui.LAYOUT_GRAFICO, "showlegend": True}, barmode="stack", height=90 + 34 * len(top),
-                      yaxis=dict(autorange="reversed"),
+    fig.add_bar(y=top["LOJA"], x=top["visitas_feitas"], name="Dias que já passaram", orientation="h",
+                marker_color=C.COR_AZUL, customdata=list(zip(top["datas_feitas"], top["dias_base_mes"])),
+                hovertemplate="%{y}<br>Dias que já passaram: %{x} (%{customdata[0]})"
+                              "<br>Dias de base no mês: %{customdata[1]}<extra></extra>")
+    fig.add_bar(y=top["LOJA"], x=top["visitas_planejadas"], name="Dias marcados à frente", orientation="h",
+                marker_color="#7FB3DD", customdata=top["datas_planejadas"],
+                hovertemplate="%{y}<br>Dias marcados à frente: %{x} (%{customdata})<extra></extra>")
+    fig.update_layout(**{**ui.LAYOUT_GRAFICO, "showlegend": True}, barmode="stack", height=110 + 34 * len(top),
+                      yaxis=dict(autorange="reversed"), xaxis=dict(title="dias no roteiro", dtick=1),
                       legend=dict(orientation="h", y=1.02, x=0, yanchor="bottom"))
     ui.grafico(fig)
-    st.caption("Uma loja com muitos dias costuma ser a base de um coordenador. Passe o mouse para ver quantos dias são de base.")
+    st.caption("Azul escuro: dias do roteiro que já passaram. Azul claro: dias marcados para o resto do mês. "
+               "Uma loja com muitos dias costuma ser a base de um coordenador; passe o mouse para ver as datas.")
 
 # Prioridade
 ui.secao("Próximas visitas: por onde começar", "as lojas há mais tempo sem visita aparecem primeiro")
@@ -130,18 +156,22 @@ t = cb if incluir_fora else base
 if filtro_meta:
     t = t[t["situacao_meta"].isin(filtro_meta)]
 
+COL_SEM = "Sem visita há (roteiro)"
+COL_FEITOS = f"Dias em {MES} que já passaram"
+COL_FRENTE = "Dias marcados à frente"
+COL_RISCO = "Risco (checklist)"
+COL_SCORE = "Score (checklist)"
 tab = pd.DataFrame({
     "Loja": t["LOJA"],
     "Coordenador": t["coordenador_mes"].str.title(),
-    "Dias desde a última visita": [_sem_visita_txt(c) if pd.isna(x) else str(int(x))
-                                   for x, c in zip(t["dias_sem_visita"], t["coordenador_mes"])],
-    "Última visita": t["ultima_visita"].map(RT.data_curta),
-    "Próxima visita marcada": t["proxima_visita"].map(RT.data_curta),
-    "Visitas feitas no mês": t["visitas_feitas"],
-    "Visitas planejadas no mês": t["visitas_planejadas"],
     "Situação no mês": t["situacao_meta"],
-    "Score": t["score"].map(lambda v: "" if pd.isna(v) else ui.num(v)),
-    "Risco": t["risco"].fillna(""),
+    COL_SEM: [_sem_visita_txt(c) if pd.isna(x) else f"{int(x)} dias (última em {RT.data_curta(u)})"
+              for x, c, u in zip(t["dias_sem_visita"], t["coordenador_mes"], t["ultima_visita"])],
+    COL_FEITOS: t["datas_feitas"],
+    COL_FRENTE: [p if p else (f"próxima em {RT.data_curta(n)}" if pd.notna(n) else "")
+                 for p, n in zip(t["datas_planejadas"], t["proxima_visita"])],
+    COL_RISCO: t["risco"].fillna(""),
+    COL_SCORE: t["score"].map(lambda v: "" if pd.isna(v) else ui.num(v)),
     # sem visita no roteiro: conta os dias desde o 1º roteiro do coordenador (meio dia a mais, para vir antes no empate)
     "_o": [x if pd.notna(x) else ((_hoje - inicio_coord[c]).days + 0.5 if c in inicio_coord else 10_000)
            for x, c in zip(t["dias_sem_visita"], t["coordenador_mes"])],
@@ -149,17 +179,24 @@ tab = pd.DataFrame({
 
 st.dataframe(ui.estilo_tabela(tab, {"Situação no mês": {RT.ORDEM_META[0]: C.COR_VERDE, RT.ORDEM_META[1]: C.COR_AMBAR,
                                                         RT.ORDEM_META[2]: C.COR_VERMELHO},
-                                    "Risco": ui.CORES_RISCO}),
+                                    COL_RISCO: ui.CORES_RISCO}),
              hide_index=True, use_container_width=True, height=min(38 * (len(tab) + 1), 720),
              column_config={
-                 "Loja": st.column_config.TextColumn(width=280, pinned=True),
-                 "Coordenador": st.column_config.TextColumn(width=240),
-                 "Dias desde a última visita": st.column_config.TextColumn(width=260,
-                     help="Dias desde o último dia de visita ou base que já passou, em todo o roteiro, "
-                          "de qualquer coordenador."),
-                 "Visitas feitas no mês": st.column_config.NumberColumn(
-                     help="Dias de visita ou base na loja neste mês que já passaram. A meta é pelo menos 1."),
-                 "Visitas planejadas no mês": st.column_config.NumberColumn(
-                     help="Dias de visita ou base na loja ainda à frente, neste mês."),
+                 "Loja": st.column_config.TextColumn(width=220, pinned=True),
+                 "Coordenador": st.column_config.TextColumn(width=170),
+                 "Situação no mês": st.column_config.TextColumn(width=150,
+                     help="Pelo roteiro: Já visitada = teve dia de visita ou base no mês que já passou."),
+                 COL_SEM: st.column_config.TextColumn(width=210,
+                     help="Conta pelo roteiro, não pelo checklist: dias desde o último dia de visita ou base que já "
+                          "passou, de qualquer coordenador, olhando todo o roteiro."),
+                 COL_FEITOS: st.column_config.TextColumn(width=150,
+                     help="Datas deste mês em que o roteiro tinha a loja e que já passaram. A meta é pelo menos 1."),
+                 COL_FRENTE: st.column_config.TextColumn(width=150,
+                     help="Datas que ainda vão chegar com a loja no roteiro."),
+                 COL_RISCO: st.column_config.TextColumn(width=120,
+                     help="Nível de risco do checklist da loja neste mês, o mesmo da tela Risco e estrutura. "
+                          "Em branco: a loja ainda não tem checklist no mês."),
+                 COL_SCORE: st.column_config.TextColumn(width=90,
+                     help="Score do checklist da loja neste mês (0 a 100)."),
              })
 st.caption(f"{len(tab)} lojas.")
