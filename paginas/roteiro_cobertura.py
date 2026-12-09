@@ -157,8 +157,8 @@ if filtro_meta:
     t = t[t["situacao_meta"].isin(filtro_meta)]
 
 COL_SEM = "Sem visita há (roteiro)"
-COL_FEITOS = f"Dias em {MES} que já passaram"
-COL_FRENTE = "Dias marcados à frente"
+COL_FEITOS = f"Visitas feitas em {MES}"
+COL_FRENTE = "Próximas visitas marcadas"
 COL_RISCO = "Risco (checklist)"
 COL_SCORE = "Score (checklist)"
 tab = pd.DataFrame({
