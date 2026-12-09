@@ -33,11 +33,21 @@ def _sem_visita_txt(coord):
         else "coordenador ainda sem roteiro"
 ui.faixa("Mostra <b>se cada loja está recebendo visita do coordenador</b>, pelo roteiro. Use para decidir as "
          "próximas visitas: as lojas há mais tempo sem visita aparecem primeiro na lista do fim.", pin="Para que serve")
+ui.fonte([
+    "<b>Fonte:</b> o <b>roteiro</b> que o coordenador enviou, e não o checklist nem o GPS. Visita é um dia marcado "
+    "como visita ou base na loja.",
+    "<b>Atenção:</b> o painel considera feita a visita cujo dia já passou, porque o roteiro não confirma se ela "
+    "aconteceu. Para conferir, use a tela Checklist no dia da visita.",
+    f"<b>Período:</b> visitas feitas {PERIODO}; os dias seguintes do mês aparecem como marcados. "
+    "Os dias sem visita olham todo o roteiro, não só o mês.",
+    "<b>Lojas:</b> a carteira de hoje dos coordenadores que mandaram roteiro no mês. A visita conta mesmo que "
+    "tenha sido de outro coordenador.",
+    "<b>Score e Risco da tabela:</b> vêm do checklist da loja neste mês, os mesmos das telas Lojas e Risco e "
+    "estrutura.",
+])
 ui.como_ler([
     f"**Meta:** pelo menos {RT.META_VISITAS} visita em cada loja no mês.",
-    "**De onde vêm os números:** tudo nesta tela vem do **roteiro** que o coordenador enviou, e não do checklist. "
-    "Visita é um dia de visita ou de base na loja; um dia com duas lojas conta para as duas. O dia do roteiro que já "
-    "passou conta como feito. A loja conta mesmo que outro coordenador tenha ido.",
+    "**Visita:** um dia com duas lojas conta para as duas.",
     "**Score e Risco da tabela:** vêm do checklist da loja neste mês, os mesmos números das telas Lojas e "
     "Risco e estrutura. Ficam em branco se a loja ainda não tem checklist no mês.",
     "**Feita e planejada:** feita é o dia que já passou; planejada é o dia que ainda vai chegar, neste mês.",
@@ -74,7 +84,8 @@ alerta = base[(base["risco"].isin(["Risco crítico", "Risco alto"]) | (base["mat
               & (base["visitas_mes"] == 0)]
 
 ui.cards([
-    dict(numero=ui.pct(visitadas / n, 0), rotulo="Lojas já visitadas no mês", sub=f"{visitadas} de {n} lojas cumpriram a meta",
+    dict(numero=ui.pct(visitadas / n, 0), rotulo="Lojas já visitadas no mês",
+         sub=f"{visitadas} de {n} lojas, pelo roteiro {PERIODO}",
          cor=ui.cor_cobertura(visitadas / n),
          ajuda=f"Lojas com pelo menos {RT.META_VISITAS} dia de visita ou base no roteiro deste mês que já passou."),
     dict(numero=so_plan, rotulo="Lojas com visita só planejada", sub="ainda não visitadas, mas com dia marcado no mês",
@@ -97,7 +108,7 @@ if fora_mes:
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Há quanto tempo cada loja não recebe visita", "pelo roteiro, desde a última visita até hoje")
+    ui.secao("Há quanto tempo cada loja não recebe visita", f"pelo roteiro, da última visita até hoje ({_hoje:%d/%m})")
     faixa = base["dias_sem_visita"].map(RT.faixa_sem_visita)
     cont = [int((faixa == f).sum()) for f in RT.ORDEM_SEM_VISITA]
     cores = [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", ui.VERMELHO_CLARO, "#8B1A1A"]

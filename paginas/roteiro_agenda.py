@@ -60,7 +60,9 @@ if ctx.nivel != "coordenador":
 
 situacao = RT.situacao_coordenador(aus.get(coord), ctx.hoje)
 semanas = sorted(rot_v.loc[rot_v["COORDENADOR"] == coord, "semana"].unique(), reverse=True)
-no_mes = [s for s in semanas if pd.Timestamp(s).to_period("M") == ctx.comp.to_period("M")]
+# cada dia conta no seu mês: a semana de 30/11 a 04/12 também é de dezembro
+_fim_mes = ctx.comp + pd.offsets.MonthEnd(0)
+no_mes = [s for s in semanas if pd.Timestamp(s) <= _fim_mes and pd.Timestamp(s) + pd.Timedelta(days=4) >= ctx.comp]
 if not no_mes:
     if situacao != "Ativo":
         ui.destaque(f"<b>{html.escape(coord.title())} está com {html.escape(situacao.lower())}.</b> "
@@ -83,6 +85,14 @@ with c2:
 if semana not in no_mes and no_mes:
     st.caption(f"Semana de outro mês, só para histórico. As semanas de {mes_txt} estão no início da lista.")
 
+ui.fonte([
+    "<b>Fonte:</b> o roteiro que o coordenador enviou para a semana escolhida (vale a última versão). É o plano, "
+    "não a confirmação de que a visita aconteceu.",
+    "<b>Checklist enviado neste dia</b> (em verde no cartão): vem do checklist, quando a loja teve checklist na "
+    "mesma data do roteiro.",
+    f"<b>Resumo do fim da tela:</b> conta os dias de {mes_txt} no roteiro dessa pessoa, os que já passaram e os "
+    "marcados à frente.",
+])
 dias = rot_v[(rot_v["COORDENADOR"] == coord) & (rot_v["semana"] == semana)].sort_values("data")
 todas = rot[(rot["COORDENADOR"] == coord) & (rot["semana"] == semana)]
 versoes = todas["ts"].nunique()
@@ -122,10 +132,11 @@ mes = rot_v[(rot_v["COORDENADOR"] == coord) & (rot_v["competencia"] == ctx.comp)
 if len(mes):
     vis = RT.presencas(mes)
     ui.cards([
-        dict(numero=mes.loc[mes["TIPO"] == "VISITA", "data"].nunique(), rotulo="Dias de visita no mês",
-             sub="no roteiro em vigor", cor=ui.VERDE_CLARO),
-        dict(numero=mes.loc[mes["TIPO"] == "BASE", "data"].nunique(), rotulo="Dias na base", sub="no roteiro em vigor",
+        dict(numero=mes.loc[mes["TIPO"] == "VISITA", "data"].nunique(), rotulo=f"Dias de visita em {mes_txt.split(' de ')[0]}",
+             sub="no roteiro, já feitos e marcados à frente", cor=ui.VERDE_CLARO),
+        dict(numero=mes.loc[mes["TIPO"] == "BASE", "data"].nunique(), rotulo=f"Dias na base em {mes_txt.split(' de ')[0]}",
+             sub="no roteiro, já feitos e marcados à frente",
              cor=C.COR_AZUL),
-        dict(numero=vis["COD_LOJA"].nunique(), rotulo="Lojas diferentes no mês", 
+        dict(numero=vis["COD_LOJA"].nunique(), rotulo=f"Lojas diferentes no roteiro de {mes_txt.split(' de ')[0]}", 
              sub=f"de {int((h['coordenador_mes'] == coord).sum())} na carteira", cor="#ffffff"),
     ], minimo=180)

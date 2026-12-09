@@ -48,6 +48,17 @@ feitas = int(ad["semanas_com_roteiro"].sum())
 antes = int((env_conta["antecedencia"] == "Antes da semana").sum())
 reed = int((env_conta["versoes"] > 1).sum())
 n_semanas = len(semanas)
+_hj = pd.Timestamp(ctx.hoje)
+_hj = (_hj.tz_localize(None) if _hj.tzinfo else _hj)
+ui.fonte([
+    "<b>Fonte:</b> o formulário Roteiro de Visitas (aba Roteiro). Não usa o checklist. Quando a semana foi reenviada, "
+    "vale a última versão; a data de envio é a do primeiro envio.",
+    f"<b>Período:</b> as semanas de segunda a sexta com algum dia em {RG.MESES_PT[ctx.comp.month]}, até a semana atual: "
+    + ", ".join(RT.rotulo_semana(s) for s in semanas) + f". Números de hoje, {_hj:%d/%m} às {_hj:%H:%M}.",
+    "<b>Quem entra na conta:</b> os coordenadores desta visão pela hierarquia de hoje. A semana em que a pessoa fica "
+    "3 dias úteis ou mais de férias, licença ou afastamento (datas do banco) não é cobrada.",
+    "<b>O que não dá para saber aqui:</b> se a visita aconteceu de fato. Isso aparece em Checklist no dia da visita.",
+])
 
 ui.cards([
     dict(numero=f"{com} de {len(cobrados)}", rotulo="Coordenadores que mandaram roteiro",
@@ -73,7 +84,7 @@ if len(fora_mes):
 
 c1, c2 = st.columns(2)
 with c1:
-    ui.secao("Quantos coordenadores mandaram roteiro em cada semana", "passe o mouse para ver quem faltou")
+    ui.secao("Quantos coordenadores mandaram roteiro em cada semana", "sem contar quem estava de férias ou licença; passe o mouse para ver quem faltou")
     por_sem = [int((env_conta["semana"] == s).sum()) for s in semanas]
     faltam = [sorted(set(coords) - fora_semana[s] - set(env.loc[env["semana"] == s, "COORDENADOR"])) for s in semanas]
     hover = [f"<b>Semana de {RT.rotulo_semana(s)}</b><br>Mandaram: {n} de {len(coords) - len(fora_semana[s])}"
@@ -83,7 +94,7 @@ with c1:
     ui.grafico(ui.barras_h(por_sem, [RT.rotulo_semana(s) for s in semanas], [C.COR_AZUL] * len(semanas),
                            altura=70 + 46 * len(semanas), hover=hover))
 with c2:
-    ui.secao("Quando o roteiro chegou", "data do primeiro envio de cada semana")
+    ui.secao("Quando o roteiro chegou", "comparado com a segunda-feira da semana; conta o primeiro envio")
     env = env_conta
     cont = [int((env["antecedencia"] == a).sum()) for a in RT.ORDEM_ANTECEDENCIA]
     cores = [ui.VERDE_CLARO, C.COR_AMBAR, "#E07020", ui.VERMELHO_CLARO]

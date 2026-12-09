@@ -3,6 +3,7 @@ import streamlit as st
 
 from core import config as C
 from core import dados
+from core import regras as R
 from core import roteiro as RT
 from core import ui
 
@@ -25,6 +26,18 @@ ui.como_ler([
     "costuma ser preenchida. Sem localização: a pessoa não conseguiu ou não quis capturar.",
 ])
 
+_hj = pd.Timestamp(ctx.hoje)
+_hj = (_hj.tz_localize(None) if _hj.tzinfo else _hj)
+ui.fonte([
+    "<b>Fonte:</b> cruza dois registros: o <b>checklist</b> enviado (data, hora e GPS do celular) e o <b>roteiro</b> "
+    "dos coordenadores desta visão (última versão de cada semana).",
+    f"<b>Período:</b> os checklists de {R.rotulo_mes(ctx.comp)}"
+    + (f", até hoje ({_hj:%d/%m} às {_hj:%H:%M})." if ctx.eh_mes_corrente else "."),
+    "<b>Comparado ao roteiro</b> fala do <b>dia</b>: se o checklist saiu no dia em que o roteiro marcava aquela loja. "
+    "<b>Onde preencheu (GPS)</b> fala do <b>lugar</b>: se o celular estava perto do ponto onde a loja costuma ser "
+    "preenchida (o ponto do meio de todos os checklists com localização da loja). As duas coisas são independentes.",
+    "<b>O que não dá para saber aqui:</b> visitas sem checklist. Um dia de visita sem checklist não aparece nesta tela.",
+])
 pr = RT.planejado_realizado(rot_v, d["validos"], d["respostas"], ctx.comp)
 pr = pr[pr["COD_LOJAS"].isin(lojas_visao)]
 if pr.empty:
