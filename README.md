@@ -22,8 +22,13 @@ Leituras: Pontos de atenção, O treino está funcionando?, Risco e estrutura, C
 Roteiro: Roteiros enviados, Visitas às lojas, Agenda da semana e Checklist no dia da visita.
 Rede: Ranking, Controle de férias (só Monitoria e Regionais).
 
-O menu das telas fica no topo. Logo abaixo do cabeçalho ficam os filtros: mês, visão (Rede, Regional ou Coordenador) e nome.
-Também dá para abrir direto por link: `?visao=coordenador&nome=NOME%20DO%20COORDENADOR&mes=2026-09`
+O menu das telas fica no topo. Logo abaixo do cabeçalho ficam os filtros (desde 17/12/2026): Período e as caixas
+Regional, Coordenador e Loja, em cascata e com busca (é só digitar parte do nome ou o código da loja).
+Escolher a regional filtra os coordenadores; escolher o coordenador filtra as lojas; escolher uma loja preenche
+a regional e o coordenador dela e abre o Diagnóstico da loja. A visão sai das caixas: com coordenador escolhido,
+visão do coordenador; só com regional, visão da regional; sem nada, a rede. No app das Regionais a caixa
+Regional é a da própria regional; no dos Coordenadores só aparecem Coordenador e Loja.
+Também dá para abrir direto por link: `?visao=coordenador&nome=NOME%20DO%20COORDENADOR&mes=2026-09` ou `?loja=18900`
 
 ## Regras
 
