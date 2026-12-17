@@ -8,7 +8,8 @@ Monitoria nem a visão de outros perfis.
     app_coordenador.py  visão de coordenador
 
 O menu das telas fica no topo e os filtros logo abaixo do cabeçalho, para
-funcionar bem também no celular.
+funcionar bem também no celular. Os filtros são Período e as caixas Regional,
+Coordenador e Loja, em cascata; escolher uma loja abre o Diagnóstico dela.
 """
 
 import streamlit as st
@@ -19,6 +20,9 @@ from . import ui
 from .contexto import PERFIS, filtros
 
 
+TITULO_DIAGNOSTICO = "Diagnóstico da loja"
+
+
 def _p(arquivo, titulo, icone, default=False):
     return st.Page(f"paginas/{arquivo}.py", title=titulo, icon=f":material/{icone}:", default=default)
 
@@ -27,7 +31,7 @@ def paginas_do_perfil(perfil: str) -> dict:
     painel = [
         _p("visao_geral", "Visão geral", "dashboard", default=True),
         _p("lojas", "Lojas", "storefront"),
-        _p("loja", "Diagnóstico da loja", "fact_check"),
+        _p("loja", TITULO_DIAGNOSTICO, "fact_check"),
         _p("mes_a_mes", "Mês a mês", "timeline"),
     ]
     leituras = [
@@ -71,11 +75,18 @@ def rodar(perfil: str):
                        layout="wide", initial_sidebar_state="collapsed")
     ui.aplicar_estilo()
     st.logo(ui.caminho_logo(), icon_image=ui.caminho_icone(), size="large")
-    pg = st.navigation(paginas_do_perfil(perfil), position="top")
+    secoes = paginas_do_perfil(perfil)
+    pg = st.navigation(secoes, position="top")
     cabecalho = st.container()
     ctx = filtros(perfil)
     st.session_state["ctx"] = ctx
+    # Escolheu uma loja na caixa Loja do cabeçalho: abre o Diagnóstico dela
+    if st.session_state.pop("fx_ir_diagnostico", False) and pg.title != TITULO_DIAGNOSTICO:
+        st.switch_page(next(p for lista in secoes.values() for p in lista if p.title == TITULO_DIAGNOSTICO))
+    sub = ctx.rotulo_visao
+    if ctx.loja is not None and pg.title == TITULO_DIAGNOSTICO:
+        sub = str(ctx.loja_rotulo)
     with cabecalho:
-        ui.topo(pg.title, f"{ctx.rotulo_visao} · {R.rotulo_mes(ctx.comp)}")
+        ui.topo(pg.title, f"{sub} · {R.rotulo_mes(ctx.comp)}")
     _fechar_menu_no_celular(pg.title)
     pg.run()

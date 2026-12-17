@@ -82,7 +82,9 @@ html, body, .stMarkdown, .stMarkdown *, button p, input, textarea, label p {{ fo
 .fx-filtros-info {{ font-size:12px; color:#9a9a9a; padding-top:30px; }}
 .st-key-fx_filtros [data-testid="stHorizontalBlock"] {{ flex-wrap:wrap; row-gap:.6rem; }}
 .st-key-fx_filtros [data-testid="stColumn"] {{ flex:1 1 220px !important; min-width:220px !important; }}
-.st-key-fx_filtros [data-testid="stColumn"]:nth-child(2):nth-last-child(3) {{ flex-basis:300px !important; min-width:300px !important; }}
+.st-key-fx_filtros [data-testid="stColumn"]:nth-last-child(2) {{ flex-basis:300px !important; min-width:260px !important; }}
+.st-key-fx_filtros [data-testid="stColumn"]:first-child {{ flex-basis:170px !important; min-width:160px !important; }}
+.st-key-fx_filtros [data-testid="stColumn"]:last-child {{ flex-basis:150px !important; min-width:150px !important; }}
 
 /* Componente invisível que fecha o menu no celular */
 [data-testid="stElementContainer"]:has(iframe[srcdoc*="fx-fecha-menu"]) {{ display:none; }}
