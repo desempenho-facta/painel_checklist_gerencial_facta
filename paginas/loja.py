@@ -23,7 +23,14 @@ if opcoes.empty:
 rotulos = dict(zip(opcoes["COD_LOJAS"], opcoes["LOJA"]))
 a, b = st.columns([3, 1], vertical_alignment="bottom")
 with a:
-    cod = st.selectbox("Loja", list(rotulos), format_func=rotulos.get, key="loja_sel")
+    if ctx.loja is not None and ctx.loja in rotulos:
+        # Loja escolhida na caixa Loja do cabeçalho: para trocar, use a mesma caixa
+        cod = ctx.loja
+        ui.faixa(f"Loja escolhida no filtro do topo: <b>{html.escape(str(rotulos[cod]))}</b>. "
+                 "Para ver outra, troque a loja lá em cima.", pin="Loja")
+    else:
+        cod = st.selectbox("Loja", list(rotulos), format_func=rotulos.get, key="loja_sel",
+                           help="Você também pode escolher a loja direto na caixa Loja, no topo.")
 
 hist = val[val["COD_LOJAS"] == cod].sort_values("timestamp")
 ate_mes = hist[hist["competencia"] <= ctx.comp]
